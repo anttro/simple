@@ -271,6 +271,35 @@ test('a matched-preset gate disables its control without a preset', () => {
 	assert.strictEqual(el.disabled, false);
 });
 
+test('an enabled control keeps its static l10n tooltip', () => {
+	// the prefill button carries data-l10n-title: the availability pass owns
+	// the title attribute, so it must restore the static tooltip when the
+	// control is enabled and let the gate hint win while it is disabled
+	const el = fakeEl();
+	el.setAttribute('data-needs', 'card');
+	el.setAttribute('data-preset-gate', 'matched');
+	el.setAttribute('data-l10n-title', 'Static hint');
+	globalThis.document = { querySelectorAll: () => [el], getElementById: () => null };
+	_pysimServerAvailable = true;
+	_pysimCardEquipped = true;
+	_pysimCardIccid = '89701450001700031958';
+	globalThis.cards = [{ name: 'C' }];
+	globalThis.cardsFindByIccid = () => 0;
+	pysimApplyAvailability();
+	assert.strictEqual(el.disabled, false);
+	assert.strictEqual(el.attrs.title, 'Static hint');
+	// disabled: the gate hint replaces the static tooltip
+	globalThis.cardsFindByIccid = () => -1;
+	pysimApplyAvailability();
+	assert.strictEqual(el.disabled, true);
+	assert.strictEqual(el.attrs.title, 'No card preset matches the equipped card');
+	// enabled again: the static tooltip is back
+	globalThis.cardsFindByIccid = () => 0;
+	pysimApplyAvailability();
+	assert.strictEqual(el.disabled, false);
+	assert.strictEqual(el.attrs.title, 'Static hint');
+});
+
 test('card-iccid controls need an equipped card with a readable ICCID', () => {
 	const check = (state, iccid) => {
 		const el = fakeEl();

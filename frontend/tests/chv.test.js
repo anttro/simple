@@ -755,9 +755,16 @@ test('the markup wires the reader rows and the pill', () => {
 	assert.ok(html.includes('id="pysim-chv-result"'));
 	assert.ok(html.includes('onclick="pysimChvExecute()"'));
 	assert.ok(html.includes('onclick="pysimChvPrefill(true)"'));
-	// the prefill button belongs to the matched preset
+	// the prefill button belongs to the matched preset; the label is the short
+	// form and the context lives in the static tooltip (v4.4.1)
 	assert.match(html,
 		/<button[^>]*data-preset-gate="matched"[^>]*onclick="pysimChvPrefill\(true\)"/);
+	assert.ok(html.includes('data-l10n="Use preset codes"'));
+	assert.ok(html.includes('data-l10n-title="Fill the fields from the card '
+		+ 'preset matching the equipped card"'));
+	assert.ok(!html.includes("Use the matched preset's codes"),
+		'the long label is gone');
+	assert.ok(html.includes("'Use preset codes': 'Взять из пресета'"));
 	// the Cards editor is pure data entry now (v4.3.0)
 	for (const gone of ['cardsChv(', 'cardsAdmVerify', 'id="cards-chv-status"',
 		'id="cards-pin-state"']) {

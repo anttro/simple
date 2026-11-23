@@ -9,6 +9,19 @@ every change carries a descriptive commit message.
 
 ## [Unreleased]
 
+## [4.4.1] — 2026-11-23
+
+### Changed
+
+- **The PIN / ADM pill's prefill button is shorter:** **Use preset codes**
+  (RU «Взять из пресета») instead of "Use the matched preset's codes", with a
+  static tooltip carrying the context ("Fill the fields from the card preset
+  matching the equipped card").  The tooltip is shown while the button is
+  enabled; the existing disabled-state hint ("No card preset matches the
+  equipped card", "Insert and equip a card") still wins while it is gated.
+  Behaviour, gating and the `data-l10n`/`data-l10n-title` wiring are
+  otherwise unchanged.
+
 ## [4.4.0] — 2026-11-23
 
 ### Added

@@ -1065,7 +1065,7 @@
 						<option value="disable" data-l10n="Disable">Disable</option>
 					</select>
 				</div>
-				<button type="button" data-needs="card" data-preset-gate="matched" onclick="pysimChvPrefill(true)" class="px-2 py-1 text-xs rounded border border-gray-300 dark:border-slate-600 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed" data-l10n="Use the matched preset's codes">Use the matched preset's codes</button>
+				<button type="button" data-needs="card" data-preset-gate="matched" onclick="pysimChvPrefill(true)" class="px-2 py-1 text-xs rounded border border-gray-300 dark:border-slate-600 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed" data-l10n="Use preset codes" data-l10n-title="Fill the fields from the card preset matching the equipped card">Use preset codes</button>
 			</div>
 			<div id="pysim-chv-fields" class="space-y-2"></div>
 			<div class="flex items-center gap-2 mt-2 flex-wrap">
@@ -2035,7 +2035,7 @@
 // ===== Version =====
 // Single source of truth for the PWA version: shown in the header and used
 // by the server version check in pysimConnect().
-const SIMPLE_VERSION = '4.4.0';
+const SIMPLE_VERSION = '4.4.1';
 document.getElementById('app-version').textContent = 'v' + SIMPLE_VERSION;
 
 // ===== view history (the browser Back/Forward buttons) =====
@@ -9781,7 +9781,12 @@ function pysimApplyAvailability() {
 		}
 		el.disabled = disabled;
 		if (hint) el.setAttribute('title', hint);
-		else el.removeAttribute('title');
+		else if (el.hasAttribute('data-l10n-title')) {
+			// An enabled control keeps its static tooltip (this pass owns the
+			// attribute; translatePage set it once, the gate hint replaces it
+			// only while disabled).
+			el.setAttribute('title', t(el.getAttribute('data-l10n-title')));
+		} else el.removeAttribute('title');
 	});
 	pysimUpdateCardActionLabels();
 	pysimUpdateStateIndicator();
@@ -9931,8 +9936,8 @@ function pysimAdmStateText() {
 }
 
 // A generic preset gate for controls that work from the matched preset.
-// `matched` is the only value today (the pill's "Use the matched preset's
-// codes" button); a future gate value can extend the map.
+// `matched` is the only value today (the pill's "Use preset codes"
+// button); a future gate value can extend the map.
 function pysimPresetGateOk(gate) {
 	if (gate === 'matched') return !!cardsMatchedPreset();
 	return true;
@@ -10472,7 +10477,7 @@ function pysimChvStateRender() {
 }
 
 // Fill the form's fields from the matched preset (`force` = the "Use the
-// matched preset's codes" button; a typed value always wins otherwise).
+// "Use preset codes" button; a typed value always wins otherwise).
 function pysimChvPrefill(force) {
 	const matched = cardsMatchedPreset();
 	if (!matched) {
@@ -29967,7 +29972,8 @@ const LANG_RU = {
 	'unblock the card to try again': 'разблокируйте карту, чтобы повторить',
 	'PIN / ADM': 'PIN / ADM',
 	'Code': 'Код',
-	'Use the matched preset\'s codes': 'Взять коды из подобранного пресета',
+	'Use preset codes': 'Взять из пресета',
+	'Fill the fields from the card preset matching the equipped card': 'Заполнить поля из пресета подключённой карты',
 	'Every attempt is confirmed first.': 'Каждая попытка сначала подтверждается.',
 	'No code in the matched preset — use the PIN / ADM pill': 'в подобранном пресете нет этого кода — используйте вкладку PIN / ADM',
 	'A 2G SIM can only enable/disable CHV1 (TS 51 011 §9.2.11/.12)': '2G SIM позволяет включать/отключать только CHV1 (TS 51 011 §9.2.11/.12)',
