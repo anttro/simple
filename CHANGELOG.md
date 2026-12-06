@@ -9,6 +9,166 @@ every change carries a descriptive commit message.
 
 ## [Unreleased]
 
+## [4.5.0] — 2026-12-06
+
+### Added
+
+- **The effective SFI is a rule attribute and a check.**
+  `sfi` keeps three states: `undefined` = not checked (a legacy profile),
+  `null` = *the SFI is not supported for the selected file*, `'XX'` = the
+  2-hex value.  Both scan paths capture it from the FCI: an explicit `'88'`
+  DO carries the value in b8..b4 (TS 102 221 V18.4.0 §11.1.1.4.8, p. 98; a
+  length-0 DO means not supported, b3..b1 shall be 0); without the DO it is
+  the FID's 5 least significant bits (§11.1.1.4.8, ISO 7816-4 §5.3.3.1),
+  which §8.3 (File referencing, p. 61) restricts to 1..30.  A 2G SIM's TS 51 011
+  response is no FCP
+  (that interface has no SFI concept) and reads not supported.  The new
+  **Filetype + size + SFI (FCP)** mode compares the effective value the same
+  way on the checked side (a representation difference - explicit vs derived
+  - does not fail); an undeterminable SFI (a malformed or out-of-range
+  `'88'`, a length over 1 byte, a body that is not an FCP template, or
+  neither an `'88'` nor a FID) is stored as `undefined` (not checked) and
+  named in the creation report's *SFI could not be determined* list, so a
+  captured unknown never passes as a value; only a **checked** side whose SFI
+  is unknown against an expectation is reported unverifiable.  A legacy
+  `undefined` skips the check.  The rule
+  editor shows a 2-hex field in this mode (empty = not supported); the bench
+  card's vectors (`88 01 38` -> 7, `88 01 B8` -> 23, `88 01 50` -> 10,
+  `88 00` -> null) pin the decoding.
+- **An access-rules capture selector** in the scan dialog
+  (`profiler-scan-arr-mode`): **All decoded rules** (the default, exact - the
+  previous behaviour), **Read/write only** (the READ/UPDATE/WRITE lines only -
+  the AM bits 0x01/0x02/0x04 - compared with *Contains*; the RESIZE/INCREASE
+  command forms and unparsable lines are excluded) or **None**.  Both scan
+  paths honour it.
+- **Unresolved EF.ARR references are visible.**  A capture whose `8B`
+  reference does not resolve (a malformed value, no copy, a record out of
+  range) or resolves to a record with no decodable rules is stored as
+  `{expected: [], unresolved: true, ref, reason}` instead of being silently
+  dropped; the check reports it as *unverifiable* (⚠) and the editor shows a
+  read-only note naming the reference and the reason.  A rule with an `8B`
+  absent still gets no block.
+- **A profile-creation report after the scan.**  "Profile from card" and
+  "Profile from snapshot" now open a report before the editor instead of
+  jumping straight in: the rules created, the files visited/absent, the
+  contents captured, the access rules captured (exact/contains), the files
+  with no `8B`, the **unreadable files** (the contents read failed - the rule
+  keeps no content check; the snapshot path reports uncaptured contents,
+  ignoring contents the scan was told to skip), the **broken access
+  references** and the **missing files of the enabled services** (the Files
+  tab's declared-service check run against the scanned paths, with SST/UST/
+  EST/IST tables read from the card or decoded from the snapshot).  The
+  report names the source (ICCID or snapshot) and the chosen FCI/access
+  modes; **Open the editor** stores the draft (the only store write - the
+  scan itself no longer saves) and opens the editor, **Discard** drops it
+  after a confirmation.
+- **Extra files are reported informationally** in a profile check.  A profile
+  demands that its rules exist; it does not require other files to be absent.
+  After the rules, the check lists the present files the profile does not
+  mention - from the snapshot's captured file list (cheap) or, on a live card,
+  a metadata-only tree walk that SELECTs every candidate (no contents read;
+  one SELECT per known file, the progress line says "Checking the file set:
+  N / total").  The report gains an informational block (a count in the
+  summary, the paths in an expandable list) and the pass/fail verdict and the
+  aspects are unchanged; a walk failure is a note, never a failure.  The
+  snapshot-to-snapshot comparison keeps its fail-on-extra contract.
+- **A bulk rule toolbar** in the profile editor: a checkbox per rule plus
+  Select all / None and **Contents** / **Access rules** off/on over the
+  selected rules.  Contents off drops the captured content check (the data is
+  not kept, so "on" cannot restore it); Access off keeps the captured rules
+  and sets the per-rule *None* state, "on" clears it.  The toolbar reports
+  changed vs skipped rules, and the editor's Save stores the draft as usual.
+- **On-demand EF.ARR resolution for the live card.**  `POST /api/arr/resolve`
+  (`{df}` -> `{ok, arr}`) selects one DF/ADF/MF and reads its `6F06`/`2F06`
+  with the equip cache's reader (card-locked, `409` while a test run owns the
+  card).  The PWA's `profilerLiveSource` resolves the file's DF chain on a
+  cache miss, deepest DF first, one request per DF per card session (a miss
+  is cached too), and retries the reference once per hit - so a file under
+  `ADF.ISIM` or a vendor DF verifies.  Snapshots are unchanged (their own
+  capture covers every `2F06`/`6F06`).
+
+### Fixed
+
+- **The profile capture resolved ADF access rules as "unresolved"** when the
+  card tree's AID-rooted rule paths (`A0000000871002/6F07`) met the equip-time
+  cache's symbolic labels (`ADF.USIM/6F06`): `fcpArrRules` compared the DF
+  segments exactly, so every ADF.USIM file recorded `{unresolved: true, reason:
+  'no copy'}` (and the check/editor inherited it).  Both sides are now
+  canonicalised through `profilerCanonPath` (the `EF_ADF_RIDS` AID folding) -
+  an AID path matches a symbolic copy and a symbolic path matches an
+  AID-rooted copy (the snapshot form) - and the **capture resolves on demand
+  too**: on a miss it walks the file's DF chain deepest-first through the same
+  resolver the check uses, retried once, before recording `unresolved`.  One
+  shared helper (`profilerResolveArrRef`) serves the capture and the check.
+- **A malformed or unknown SFI no longer masquerades as "not supported":**
+  `fcpSfiEffective` keeps `not-supported` for exactly the length-0 `88` and the
+  TS 51 011 GSM form (the server's `fci_form`, now stored on snapshots as
+  `fciForm`), and classifies a malformed/out-of-range `88` value, a length > 1
+  and a body that is not an FCP template as `unknown`.  The capture stores
+  `undefined` for it (not checked), and the check reports an unknown on the
+  checked side - a `null` expectation included - as unverifiable, never a
+  pass.  The editor's SFI input rejects non-hex characters as they are typed
+  (with a hint) instead of waiting for the import validation.
+- **The bulk access toolbar counts an already-disabled block as skipped**
+  (3 selected, 1 to disable, 1 already disabled -> "Changed 1, skipped 2").
+- **The creation report shows a services-check exception** instead of the
+  "no service table" clean line (and the clean line is now also suppressed for
+  a services-check error, so it cannot contradict the amber note).
+- **"Check card" no longer throws after the last rule.**  The live check
+  passed a `null` source to `profilerRunProfile`, which then dereferenced
+  `source.extraFiles` for the extra-file walk (`TypeError`, after the summary
+  and report had been cleared, so nothing rendered).  The source now defaults
+  once at the top, so the rules and the walk share the live source; the
+  previous run's extra-file block is cleared with the rest, and a tree error
+  propagates as the walk-failure note instead of silently under-reporting.
+- **A card-tree read failure aborts a profile scan** (`profilerWalkTree` now
+  propagates it) instead of leaving a silently truncated profile: the scan
+  dialog shows the error and no partial ruleset is built.
+- **The SFI field and validator reject codes outside 1..30.**  The editor
+  accepted `00`, `1F`, `38` and the import validator only checked two hex
+  digits; the effective SFI is a 5-bit value 1..30 (hex `01`..`1E`,
+  TS 102 221 §8.3), so an out-of-range value is refused on input (with a hint)
+  and by `profilerValidateProfile`.  A refused 2-digit code leaves the
+  draft's value untouched (it must not become the positive *not supported*
+  `null`; the field snaps back to the draft) and its hint survives the blur
+  re-render; a half-typed digit is not stored either.  The displayed value is
+  normalised to uppercase on input and the hint clears once the value is valid.
+  An unverifiable SFI now names the actual cause (malformed value,
+  out-of-range, length over 1 byte, not an FCP) and shows the raw `88` value or
+  body form, keeping the expectation and source visible.
+
+### Changed
+
+- The scan dialog's FCP/FCI selector offers the fifth mode and the new
+  access-rules selector; the docs (`docs/api.md`, the help's §6.7) describe
+  the endpoint, the SFI states and the unresolved capture.  `docs/api.md`
+  documents the vendor-probe `200 {"ok": false}` answer of
+  `/api/arr/resolve`; the help's read/write capture names the command forms,
+  unparsable lines and the proprietary (b8) form it drops.  The SFI range is
+  cited correctly now: **TS 102 221 §8.3 "File referencing" (p. 61)** defines
+  the code as 1..30; §8.4.3 stays the use/addressing clause.
+- The creation report gained an **SFI could not be determined** counter and
+  list: a rule with an unknown SFI still stores `undefined` (no assertion),
+  but the scan now says which files get none.  The list is collected only
+  when the scan's FCI mode checks the SFI (`type_size_sfi`), so a default
+  `type_size` scan never lists the whole card.
+- A language switch re-renders the open creation report (its title carries the
+  profile name, which `translatePage` would otherwise drop) and its dynamic
+  summary/lists no longer keep the old language.  The bulk rule checkbox
+  updates only the toolbar count (no full-editor rebuild, so scroll and focus
+  stay) and a full editor re-render preserves the page scroll.
+
+### Notes
+
+- Profiles captured before this release have **no access-rules block** for a
+  file whose ADF reference did not resolve: 4.4.1 dropped an unresolved
+  reference silently, so those profiles do not verify that file's access
+  policy and stay that way until re-captured or the rules are added by hand.
+  A profile captured by an earlier 4.5.0 build may instead carry an
+  `unresolved: true` block (the rounds before this release kept it); that one
+  is reported unverifiable until re-captured or repaired by editing the rule
+  (which switches it to the normal compare and resolves on demand).
+
 ## [4.4.1] — 2026-11-23
 
 ### Changed

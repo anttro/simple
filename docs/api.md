@@ -109,6 +109,7 @@ auto-equip, never a decoder/protocol error.
 | `/api/read` | POST | Read a file's bytes or records (`mode: "raw"` only) |
 | `/api/write` | POST | Write raw hex to a file (`UPDATE BINARY`/`UPDATE RECORD`) |
 | `/api/arr` | GET | Cached EF.ARR copies (the FCP `'8B'` references) |
+| `/api/arr/resolve` | POST | Read one DF's EF.ARR copy on demand (`{df}`) |
 | `/api/pbr` | GET | Cached EF.PBR phonebook reference records |
 | `/api/apdu` | POST | Raw APDU send (automatic `91XX` chain) |
 | `/api/verify-adm` | POST | Verify the card's ADM PIN |
@@ -515,6 +516,37 @@ FID-based, so a symbolic DF name would never resolve.  The PWA's file manager
 resolves the selected file's `8B` reference against this cache and shows the
 record's access rules; snapshots resolve the same references from their own
 captured EF.ARR copy.
+
+### `POST /api/arr/resolve`
+
+The **on-demand EF.ARR read** for a DF outside the equip-time copies.  The
+session cache above holds `MF/2F06`, `MF/7F10/6F06`, `MF/7F20/6F06` and
+`ADF.USIM/6F06` only; a file under another DF/ADF the file model names
+(`ADF.ISIM`) resolves its `8B` reference through this endpoint.  A vendor DF
+is reachable only as the **4-hex FID under a known DF** (below); a vendor ADF
+addressed by an AID the model does not know is not resolvable.
+The request names the DF (or ADF) with
+`{df: <symbolic name | AID | FID path>}` - the same forms the file endpoints
+accept (`ADF.ISIM`, `A0000000871004`, `MF/7F20`).  The server SELECTs that DF
+and reads its `6F06` (`2F06` for MF) with the equip cache's reader.
+
+```json
+{"ok": true, "arr": {"fid": "6F06", "path": "ADF.ISIM/6F06",
+   "record_len": 10, "num_records": 4, "records": ["..."]}}
+```
+
+`ok` is `false` with `arr: null` when the DF has no readable record copy.  The
+copy's `path` is the server's FID/symbolic label - the PWA re-labels it for
+its own rule-path form, so the label here is informational.  The endpoint
+touches the card: it is serialized by the card lock, refused with `409` while
+a test script owns the card, answers `400` for a selector that is not a
+DF/ADF/MF, `404` for an unknown one and `503` when no card is equipped.
+A 4-hex FID under a known DF is the custom-file/vendor-DF **probe** (the same
+form the file endpoints accept): the server selects it and reads its `6F06`
+without knowing whether it is a DF, so a FID that turns out not to be a DF
+(or whose `6F06` the card refuses) answers `200 {"ok": false, "arr": null}`
+- the selector is valid, there is just no readable copy.  The `404` case is a
+selector the model cannot resolve at all (an unknown name or path).
 
 ### `GET /api/pbr`
 

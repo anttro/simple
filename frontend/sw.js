@@ -1,4 +1,4 @@
-const CACHE = 'simple-v520';
+const CACHE = 'simple-v526';
 const URLS = [
   'index.html',
   'help.html',

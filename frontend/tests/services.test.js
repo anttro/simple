@@ -48,13 +48,16 @@ const FNS = [
 	'servicesFsDeclaredTrees', 'servicesFsPresentPaths', 'servicesFsReport',
 	'servicesFsReportHtml', 'servicesFsPathKey', 'servicesFsNormPath', 'servicesFsRolePath',
 	'servicesPathIndexBuild', 'pysimFsNodePath',
+	'profilerCanonPath', 'profilerCreationServiceKeys', 'profilerCreationServiceFiles',
+	'profilerCreationServices',
 ];
 
 let code = 'var _pysimServicesCache = null;\nvar _pysimServicesBusy = false;\n';
 for (const f of FNS) code += extractFunc(html, f) + '\n';
 for (const c of ['EF_UST_SERVICES', 'EF_SST_SERVICES', 'EF_IST_SERVICES', 'EF_EST_SERVICES',
 	'SERVICES_CROSS_REF', 'SERVICES_FILES', 'SERVICES_FS_MAP', 'SERVICES_FS_TREES',
-	'SERVICES_FS_TREE_ORDER', 'SERVICES_FS_GSM_MAPPED', 'SERVICES_TABLES']) {
+	'SERVICES_FS_TREE_ORDER', 'SERVICES_FS_GSM_MAPPED', 'SERVICES_TABLES',
+	'EF_ADF_RIDS']) {
 	code += extractConst(html, c);
 }
 code += 'globalThis.esc = s => String(s);\nglobalThis.t = k => k;\n';
@@ -413,6 +416,79 @@ test('every mapped role is a standard file, except the documented registry gaps'
 });
 
 // ---- filesystem check: the (name, root) -> path index ----
+
+// ---- the profile-creation services check (v4.5.0 round 2) ----------------
+
+test('profilerCanonPath folds ADF AIDs onto the standard names', () => {
+	assert.strictEqual(profilerCanonPath('A0000000871002FF49FF0589/6F07'), 'ADF.USIM/6F07');
+	assert.strictEqual(profilerCanonPath('A0000000871004FFFFFFFF8907090000/6F07'), 'ADF.ISIM/6F07');
+	assert.strictEqual(profilerCanonPath('MF/7F20/6F3A'), 'MF/7F20/6F3A');
+	assert.strictEqual(profilerCanonPath('ADF.USIM/6F38'), 'ADF.USIM/6F38');
+});
+
+test('profilerCreationServiceFiles decodes a snapshot\'s captured tables', async () => {
+	const list = [
+		{ name: 'EF.UST', root: 'ADF.USIM', path: 'ADF.USIM/6F38' },
+		{ name: 'EF.SST', root: 'MF', path: 'MF/7F20/6F38' },
+		{ name: 'EF.EST', root: 'ADF.USIM', path: 'ADF.USIM/6F56' },
+		{ name: 'EF.IST', root: 'ADF.ISIM', path: 'ADF.ISIM/6F07' },
+	];
+	globalThis.servicesPathIndex = async () => servicesPathIndexBuild(list);
+	try {
+		// UST service 2 (FDN) is bit 1 -> 0x02
+		const snapshot = { files: [
+			{ path: 'A0000000871002FF49FF0589/6F38', name: 'EF.UST', fileType: 'transparent',
+			  content: { kind: 'transparent', data: '02' } },
+		] };
+		const files = await profilerCreationServiceFiles('snapshot', snapshot);
+		assert.strictEqual(files.ust.present, true);
+		assert.ok(files.ust.dec.services.some(s => Number(s.n) === 2), JSON.stringify(files.ust.dec));
+		assert.strictEqual(files.sst.present, false);
+		assert.strictEqual(files.est.present, false);
+		assert.strictEqual(files.ist.present, false);
+	} finally {
+		delete globalThis.servicesPathIndex;
+	}
+});
+
+test('profilerCreationServices lists the missing files of enabled services', async () => {
+	const index = servicesPathIndexBuild([
+		{ name: 'EF.FDN', root: 'ADF.USIM', path: 'ADF.USIM/6F3B' },
+	]);
+	globalThis.servicesPathIndex = async () => index;
+	const tables = { ust: { present: true, dec: { services: [{ n: 2, name: 'FDN' }] } } };
+	globalThis.pysimServicesEnsure = async () => ({ files: tables });
+	try {
+		// an enabled service with its file missing
+		let report = await profilerCreationServices({ presentPaths: [] }, 'card');
+		assert.strictEqual(report.tables, 1);
+		assert.deepStrictEqual(report.missing, [{
+			service: 'Fixed Dialling Numbers (FDN)', table: 'UST', role: 'EF.FDN',
+			path: 'ADF.USIM/6F3B' }]);
+		assert.deepStrictEqual(report.unchecked, []);
+		// the file is present: nothing is missing
+		report = await profilerCreationServices({ presentPaths: ['ADF.USIM/6F3B'] }, 'card');
+		assert.deepStrictEqual(report.missing, []);
+		// a disabled service (the UST bit clear) declares nothing
+		globalThis.pysimServicesEnsure = async () => ({ files: {
+			ust: { present: true, dec: { services: [] } } } });
+		report = await profilerCreationServices({ presentPaths: [] }, 'card');
+		assert.deepStrictEqual(report.missing, []);
+		assert.strictEqual(report.tables, 1);
+		// no service table at all: the check is skipped
+		globalThis.pysimServicesEnsure = async () => ({ files: {} });
+		report = await profilerCreationServices({ presentPaths: [] }, 'card');
+		assert.deepStrictEqual(report, { tables: 0, missing: [], unchecked: [] });
+		// a missing standard file list is named, not silently empty
+		globalThis.servicesPathIndex = async () => new Map();
+		globalThis.pysimServicesEnsure = async () => ({ files: tables });
+		report = await profilerCreationServices({ presentPaths: [] }, 'card');
+		assert.strictEqual(report.error, 'list');
+	} finally {
+		delete globalThis.servicesPathIndex;
+		delete globalThis.pysimServicesEnsure;
+	}
+});
 
 test('servicesPathIndexBuild keys the standard list by (name, root)', () => {
 	assert.ok(FS_INDEX.size >= 200, 'indexed files: ' + FS_INDEX.size);

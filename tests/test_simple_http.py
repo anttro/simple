@@ -297,6 +297,9 @@ class FileCard(object):
             if aid == cards.AID_USIM:
                 self.selected = 'ADF.USIM'
                 return self.files['3F00']['fcp'], b'\x90\x00'
+            if aid == 'A0000000871004':               # ADF.ISIM
+                self.selected = 'ADF.ISIM'
+                return self.files['3F00']['fcp'], b'\x90\x00'
             return b'', b'\x6a\x82'
         fid = apdu[5:7].hex().upper()
         entry = self.files.get(fid)
@@ -1799,6 +1802,122 @@ class FileCacheRouteTests(HTTPTestBase):
         status, body = harness.json('GET', '/api/pbr')
         self.assertFalse(body['ok'])
         self.assertEqual(body['pbrs'], [])
+
+
+class ArrResolveTests(HTTPTestBase):
+    """``POST /api/arr/resolve``: the on-demand EF.ARR read (v4.5.0)."""
+
+    def test_a_df_arr_copy_is_read_on_demand(self):
+        # the endpoint selects the DF and reads its own 6F06 (MF -> 7F10 ->
+        # 6F06); MF/7F10/6F06 is also an equip-time copy, so this pins the
+        # selection chain rather than a cache miss
+        card = FileCard(files={'6F06': {
+            'fcp': fcp(fd_linear(10, 1), '83026F06'),
+            'records': ['8001019000']}})
+        state, _fake = open_file_state(handler=card)
+        self.track(state)
+        status, body = self.served(state).json(
+            'POST', '/api/arr/resolve', {'df': 'MF/7F10'})
+        self.assertEqual(status, 200)
+        self.assertTrue(body['ok'])
+        arr = body['arr']
+        self.assertEqual(arr['fid'], '6F06')
+        self.assertEqual(arr['path'], 'MF/7F10/6F06')
+        self.assertEqual(arr['record_len'], 10)
+        self.assertEqual(arr['num_records'], 1)
+        self.assertEqual(arr['records'], ['8001019000'])
+        # the DF chain was selected (MF -> 7F10 -> 6F06)
+        fids = [apdu[5:7].hex().upper() for apdu in card.sent
+                if apdu[1] == 0xA4 and apdu[2] == 0x00]
+        self.assertEqual(fids[-3:], ['3F00', '7F10', '6F06'])
+
+    def test_the_mf_copy_is_read(self):
+        state, _fake = open_file_state()
+        self.track(state)
+        status, body = self.served(state).json(
+            'POST', '/api/arr/resolve', {'df': 'MF'})
+        self.assertEqual(status, 200)
+        self.assertEqual(body['arr']['fid'], '2F06')
+        self.assertEqual(body['arr']['path'], 'MF/2F06')
+        self.assertEqual(body['arr']['records'], ARR_RECORDS)
+
+    def test_a_df_without_an_arr_answers_ok_false(self):
+        # the fixture's 7F20 has no 6F06
+        state, _fake = open_file_state()
+        self.track(state)
+        status, body = self.served(state).json(
+            'POST', '/api/arr/resolve', {'df': 'MF/7F20'})
+        self.assertEqual(status, 200)
+        self.assertFalse(body['ok'])
+        self.assertIsNone(body['arr'])
+
+    def test_an_unknown_df_is_a_404(self):
+        state, _fake = open_file_state()
+        self.track(state)
+        # not a model name/path and not a FID-shaped probe: resolution fails
+        status, body = self.served(state).json(
+            'POST', '/api/arr/resolve', {'df': 'MF/BOGUS'})
+        self.assertEqual(status, 404)
+        self.assertFalse(body['success'])
+
+    def test_a_vendor_df_probe_reads_its_arr(self):
+        # a model-unknown FID under a known DF (the custom-file form): the
+        # server selects it and reads its 6F06 (v4.5.0)
+        card = FileCard(files={'1234': {'fcp': fcp(FD_DF)},
+                               '6F06': {'fcp': fcp(fd_linear(10, 1), '83026F06'),
+                                        'records': ['8001019000']}})
+        state, _fake = open_file_state(handler=card)
+        self.track(state)
+        status, body = self.served(state).json(
+            'POST', '/api/arr/resolve', {'df': 'MF/1234'})
+        self.assertEqual(status, 200)
+        self.assertTrue(body['ok'])
+        self.assertEqual(body['arr']['path'], 'MF/1234/6F06')
+
+    def test_a_symbolic_adf_and_its_aid_resolve_the_same_copy(self):
+        # ADF.ISIM is not an equip-time copy; the model's name and the AID
+        # address the same DF (the PWA may ask in either form, v4.5.0)
+        card = FileCard(files={'6F06': {
+            'fcp': fcp(fd_linear(10, 1), '83026F06'),
+            'records': ['8001019000']}})
+        state, _fake = open_file_state(handler=card)
+        self.track(state)
+        harness = self.served(state)
+        for df in ('ADF.ISIM', 'A0000000871004'):
+            status, body = harness.json(
+                'POST', '/api/arr/resolve', {'df': df})
+            self.assertEqual(status, 200, df)
+            self.assertTrue(body['ok'], df)
+            self.assertEqual(body['arr']['fid'], '6F06', df)
+            self.assertEqual(body['arr']['path'], 'ADF.ISIM/6F06', df)
+            self.assertEqual(body['arr']['records'], ['8001019000'], df)
+
+    def test_a_non_df_selector_is_a_400(self):
+        state, _fake = open_file_state()
+        self.track(state)
+        status, body = self.served(state).json(
+            'POST', '/api/arr/resolve', {'df': 'EF.ICCID'})
+        self.assertEqual(status, 400)
+        self.assertIn('not a DF', body['error'])
+
+    def test_a_missing_df_is_a_400(self):
+        state, _fake = open_file_state()
+        self.track(state)
+        status, body = self.served(state).json(
+            'POST', '/api/arr/resolve', {})
+        self.assertEqual(status, 400)
+        self.assertIn('df is required', body['error'])
+
+    def test_a_cardless_server_is_a_503(self):
+        state = self.track(make_state())
+        status, body = self.served(state).json(
+            'POST', '/api/arr/resolve', {'df': 'MF'})
+        self.assertEqual(status, 503)
+        self.assertIn('no card session', body['error'])
+
+    def test_a_test_run_blocks_it(self):
+        # a card-touching endpoint: a run owning the card answers 409
+        self.assertIn('/api/arr/resolve', testrun.TEST_BLOCKED_PATHS)
 
 
 PBR_VECTORS = json.loads(

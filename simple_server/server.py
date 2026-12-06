@@ -145,7 +145,7 @@ __all__ = [
 #: The server version served by ``GET /api/version``.  It moves together with
 #: ``pyproject.toml`` and the PWA header (``tests/test_version.py`` pins the
 #: three).
-VERSION = '4.4.1'
+VERSION = '4.5.0'
 
 #: The TERMINAL PROFILE of a real BIP-capable handset (the legacy default): the
 #: live card only starts HTTP OTA when BIP commands and events are advertised.
@@ -1621,7 +1621,7 @@ class ServerState(object):
             return None
         return decode_iccid(data)
 
-    def _read_ef_cache(self, paths, record_limit):
+    def _read_ef_cache(self, paths, record_limit, ops=None):
         """Read the record-structured EF copies of ``paths`` (best effort).
 
         Returns the legacy cache shape - a list of
@@ -1633,7 +1633,7 @@ class ServerState(object):
         failed selection/read skips that copy; a non-record file is skipped.
         """
         out = []
-        ops = self._file_ops()
+        ops = ops or self._file_ops()
         for label, chain in paths:
             try:
                 fcp = ops.select_path(chain)
@@ -1872,6 +1872,51 @@ class ServerState(object):
         arrs = self.arr
         return {'ok': bool(arrs), 'session': int(self.card_session),
                 'arrs': arrs or []}
+
+    def arr_resolve(self, body):
+        """``POST /api/arr/resolve``: one DF's EF.ARR copy, on demand.
+
+        The equip-time cache (:meth:`arr_cache`) holds the MF, DF.TELECOM/
+        DF.GSM and ADF.USIM copies only, so a file under another DF/ADF cannot
+        resolve its FCP ``8B`` reference there.  ``{'df': <symbolic name | AID
+        | FID path>}`` selects that DF (or ADF, resolved through the file
+        model - the same resolver the file endpoints use) and reads its
+        ``6F06`` (``2F06`` for MF) with :meth:`_read_ef_cache`.
+
+        Returns ``{ok, arr}`` where ``arr`` is one copy in the ``/api/arr``
+        shape (``{fid, path, record_len, num_records, records}``) or ``null``
+        when the DF has no readable record copy.  The caller's DF form is not
+        echoed - the PWA re-labels the copy for its own path form.  A selector
+        that is not a DF answers ``400``, an unknown one ``404`` (the file
+        endpoints' classification) and no card session ``503``; the POST
+        dispatch holds ``card_lock``, so it never races another card use.
+        """
+        df = str(body.get('df') or '').strip()
+        if not df:
+            raise ValueError('df is required')
+        if not self.connected or self.transport is None:
+            raise NoCardSessionError('no card session: equip a card first')
+        segments = [segment for segment in df.split('/') if segment]
+        info, probe, chain, path = self._resolve_target(segments)
+        if info is not None:
+            if not info.is_df:
+                raise ValueError('%s is not a DF/ADF/MF' % df)
+            mf = info.kind == 'mf'
+            fid = '2F06' if mf else '6F06'
+            label = 'MF/2F06' if mf else '%s/6F06' % path
+            arr_chain = self.files.path_chain(info) + [fid]
+        elif probe is not None:
+            # a model-unknown FID under a known DF: a vendor DF the model does
+            # not describe.  Select it as the root (the custom-file probe the
+            # file endpoints use) and read its 6F06; a FID that is not a DF is
+            # simply refused by the card (no copy, ``ok: false``).
+            label = '%s/6F06' % path
+            arr_chain = list(chain) + ['6F06']
+        else:                                   # unreachable: no info, no probe
+            raise ValueError('%s is not a DF/ADF/MF' % df)
+        arrs = self._read_ef_cache([(label, arr_chain)], ARR_RECORD_LIMIT)
+        arr = arrs[0] if arrs else None
+        return {'ok': bool(arr), 'arr': arr}
 
     def pbr_cache(self):
         """The cached EF.PBR records (``GET /api/pbr``) - card-free.
@@ -6109,6 +6154,8 @@ def make_handler(state, log_requests=False):
                     self._post_reader(body)
                 elif path == '/api/tree':
                     self._post_file(self.state_ref.file_tree, body)
+                elif path == '/api/arr/resolve':
+                    self._post_file(self.state_ref.arr_resolve, body)
                 elif path == '/api/select':
                     self._post_file(self.state_ref.file_select, body)
                 elif path == '/api/read':

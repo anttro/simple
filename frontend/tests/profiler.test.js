@@ -22,11 +22,16 @@ function extractFunc(src, name, asyncFn) {
 }
 
 const FNS = ['profilerNormHex', 'profilerNormHexStrict', 'profilerMatch', 'profilerMatchMin', 'profilerMaskPrefix4', 'profilerFileFields', 'profilerContentKindForFileType', 'profilerEmptyRecordContent', 'profilerValidateProfile', 'profilerCustomNameForPath', 'pysimCustomNormPath', 'profilerUpdateRulePath', 'profilerResultAspects', 'profilerAspectSummary', 'profilerNumRanges', 'profilerMatchedRecordsText', 'profilerCloneName', 'profilerClone', 'profilerNewId', 'esc', 'escHtml', 'profilerRawDataCheck', 'profilerRenderReport', 'parseBerLen', 'parseTlvList', 'fcpInt', 'fcpParseTlvs', 'fcpFileDescriptor', 'fcpLifeCycle', 'fcpSfi', 'fcpDo', 'fcpDecode',
-	'fcpArrRef', 'fcpSeidName', 'fcpArrRules', 'fcpArrRefFromFci', 'fcpWithoutArrRef', 'fcpArrSplitTop', 'fcpArrKeyRefFromName', 'fcpArrKeyRefOptions', 'fcpArrScParse', 'fcpArrScEncode', 'fcpArrRuleParse', 'fcpArrRuleEncode', 'fcpArrRuleOps', 'fcpArrRuleOpCovered', 'fcpArrRuleSatisfied', 'fcpArrRuleToggleBit', 'fcpArrRuleSetKind', 'fcpArrRuleSetSc', 'fcpArrRuleSetUq', 'fcpArrRuleAddSc', 'fcpArrRuleRemoveSc', 'profilerRenderAccessRulesEditor', 'profilerArrRuleHtml', 'profilerArrScSelect', 'profilerArrUqSelect', 'profilerArrToggleOpen', 'profilerArrShiftOpen', 'profilerAccessRulesDiffHtml', 'fcpDosFromFci', 'fcpDoName', 'profilerRenderFciDosEditor', 'profilerFciDoRowHtml', 'profilerFciDosDiffHtml', 'profilerUpdateRuleFciMode', 'profilerSnapshotArr', 'efBytes', 'efHex', 'efTlv', 'efDecArr', 'efArrAmLabel', 'efArrSc', 'efArrAmDo', 'efFidFromPath',
+	'fcpArrRef', 'fcpSeidName', 'fcpArrRules', 'fcpArrRefFromFci', 'fcpSfiEffective', 'profilerSfiRuleValue', 'profilerSfiUnknownInfo', 'profilerSfiUnknownText', 'profilerDfChain', 'profilerArrCopyKey', 'profilerArrRefRaw', 'profilerArrRuleIsRw', 'profilerArrCapture', 'profilerArrReasonText', 'profilerUpdateRuleSfi', 'profilerCanonPath', 'profilerPresentPaths', 'profilerCollectRuleStats', 'profilerScanStats', 'profilerCreateSummaryHtml', 'profilerCreateListsHtml', 'profilerCreateRender', 'profilerCreateOpenEditor', 'profilerExtraFilesHtml', 'profilerBulkToolbarHtml', 'profilerBulkSelectAll', 'profilerBulkContents', 'profilerBulkAccess', 'profilerRuleSelect', 'profilerDeleteRule', 'fcpWithoutArrRef', 'fcpArrSplitTop', 'fcpArrKeyRefFromName', 'fcpArrKeyRefOptions', 'fcpArrScParse', 'fcpArrScEncode', 'fcpArrRuleParse', 'fcpArrRuleEncode', 'fcpArrRuleOps', 'fcpArrRuleOpCovered', 'fcpArrRuleSatisfied', 'fcpArrRuleToggleBit', 'fcpArrRuleSetKind', 'fcpArrRuleSetSc', 'fcpArrRuleSetUq', 'fcpArrRuleAddSc', 'fcpArrRuleRemoveSc', 'profilerRenderAccessRulesEditor', 'profilerArrRuleHtml', 'profilerArrScSelect', 'profilerArrUqSelect', 'profilerArrToggleOpen', 'profilerArrShiftOpen', 'profilerAccessRulesDiffHtml', 'fcpDosFromFci', 'fcpDoName', 'profilerRenderFciDosEditor', 'profilerFciDoRowHtml', 'profilerFciDosDiffHtml', 'profilerUpdateRuleFciMode', 'profilerSnapshotArr', 'efBytes', 'efHex', 'efTlv', 'efDecArr', 'efArrAmLabel', 'efArrSc', 'efArrAmDo', 'efFidFromPath',
 	'pinKeyRefName', 'fcpPsTemplate', 'fcpDiffHtml', 'profilerFciPreviewItems', 'profilerUpdateFciPreview', 'profilerUpdateRule', 'profilerFciInput', 'profilerScanToggleAll', 'profilerScanIgnoreAllState', 'swapNibbles', 'decIccid', 'profilerSnapshotIccid', 'profilerValidateSnapshot', 'filesProfilerPill', 'filesPanelsApply', 'filesSwitchSubtab', 'profilerSetView', 'profilerBackToList', 'profilerSaveProfile', 'profilerScanRefreshOptions', 'profilerLiveSource', 'profilerSnapshotSource', 'profilerVisibleResults', 'profilerRulesFromSnapshot', 'profilerExtraFileResults', 'profilerScanNameKeydown', 'profilerTimingStats', 'profilerTimingAccumulator', 'profilerFormatMs', 'profilerRenderSnapshotSummary', 'profilerSnapshotCountLabel', 'pysimFsInfoHtml', 'profilerLabelText', 'profilerResultsHeaderText', 'profilerRenderResultsView', 'profilerBuildFileRuleFromSnapshot', 'profilerSnapshotPickListHtml', 'profilerScanSetTarget'];
 let code = '';
 for (const f of FNS) code += extractFunc(html, f) + '\n';
+code += extractFunc(html, 'profilerResolveArrRef', true) + '\n';
+code += extractFunc(html, 'profilerWalkTree', true) + '\n';
+code += extractFunc(html, 'profilerWalkFileSet', true) + '\n';
 code += extractFunc(html, 'profilerBuildFileRule', true) + '\n';
+code += extractFunc(html, 'profilerCreateOpen', true) + '\n';
+code += extractFunc(html, 'profilerCreateDiscard', true) + '\n';
 code += extractFunc(html, 'profilerRunRule', true) + '\n';
 code += extractFunc(html, 'profilerScanCard', true) + '\n';
 code += extractFunc(html, 'profilerBuildSnapshotFile', true) + '\n';
@@ -35,14 +40,19 @@ code += extractFunc(html, 'profilerCheck', true) + '\n';
 code += extractFunc(html, 'profilerCheckSnapshot', true) + '\n';
 code += extractFunc(html, 'profilerScanSnapshot', true) + '\n';
 code += extractFunc(html, 'pysimArrEnsure', true) + '\n';
+code += extractFunc(html, 'pysimArrResolve', true) + '\n';
 code += "var _scanTarget = 'profile';\nvar _filesSub = 'files';\nvar profilerView = 'list';\nvar profilerEditId = null;\nvar snapshotViewId = null;\nvar filesHelpAnchor = null;\nvar profilerResults = null;\nvar profilerResultsHeader = null;\nvar profilerMismatchOnly = false;\n";
 code += "var _pysimArrCache = null;\nvar _pysimCardSession = null;\n";
-code += "var _profilerArrOpen = {};\n";
+code += "var _profilerArrOpen = {};\nvar _pysimArrResolved = { session: null, byDf: {} };\nvar _profilerCreate = null;\nvar profilerRunInfo = null;\nvar _profilerRuleSel = new Set();\nvar _profilerBulkMsg = '';\nvar _profilerSfiMsg = {};\n";
 // the view-history hooks (the router lives in the page; this pure test stubs it)
 code += 'globalThis.navRecord = function() {};\nglobalThis.navReplace = function() {};\n';
 code += html.match(/const FILES_SUB_PANELS = \{[\s\S]*?\};/)[0] + '\n';
 code += html.match(/const FILES_SUB_NAMES = \[[\s\S]*?\];/)[0] + '\n';
 code += html.match(/const PROFILER_MASK_PREFIX4_FIDS = \{[\s\S]*?\n\};/)[0] + '\n';
+code += html.match(/const PROFILER_ARR_RW_AM = [^;]+;/)[0].replace('const ', 'var ') + '\n';
+code += html.match(/const EF_ADF_RIDS = \[[\s\S]*?\n\];/)[0].replace('const ', 'var ') + '\n';
+code += html.match(/const PROFILER_FCI_MODE_LABELS = \{[\s\S]*?\n\};/)[0].replace('const ', 'var ') + '\n';
+code += html.match(/const PROFILER_ARR_MODE_LABELS = \{[\s\S]*?\n\};/)[0].replace('const ', 'var ') + '\n';
 code += html.match(/const FCP_ARR_AM_BITS = \[[\s\S]*?\n\];/)[0] + '\n';
 code += html.match(/const FCP_DO_KEYS = \[[\s\S]*?\n\];/)[0] + '\n';
 eval(code);
@@ -403,9 +413,10 @@ test('profilerScanCard reports discovery total then per-file progress', async ()
 	};
 
 	const progress = [];
-	const rules = await profilerScanCard(new Set(), new Set(), 'type', (done, total, path) => {
+	const scan = await profilerScanCard(new Set(), new Set(), 'type', (done, total, path) => {
 		progress.push([done, total, path]);
 	});
+	const rules = scan.rules;
 
 	assert.strictEqual(rules.length, 4);
 	// initial 0/total report
@@ -425,8 +436,8 @@ test('profilerScanCard without onProgress still works (back-compat)', async () =
 		if (path === '/api/select') return { name: 'EF.IMSI', fid: '6F07', file_type: 'transparent', file_size: 9, record_len: null, num_of_rec: null, exists: true };
 		throw new Error('unexpected fetch: ' + path);
 	};
-	const rules = await profilerScanCard(new Set(), new Set(), 'type_size');
-	assert.strictEqual(rules.length, 1);
+	const scan = await profilerScanCard(new Set(), new Set(), 'type_size');
+	assert.strictEqual(scan.rules.length, 1);
 });
 
 // --- mask first 4 bytes (EF.IMSI / EF.ICCID) ---
@@ -463,10 +474,10 @@ test('profilerScanCard threads maskFids through to rule building', async () => {
 		if (path === '/api/read') return { success: true, data: IMSI_DATA };
 		throw new Error('unexpected fetch: ' + path);
 	};
-	const rules = await profilerScanCard(new Set(), new Set(), 'type_size', undefined, new Set());
-	assert.strictEqual(rules.length, 1);
-	assert.strictEqual(rules[0].content.mode, 'exact');
-	assert.strictEqual(rules[0].content.expected, IMSI_DATA);
+	const scan = await profilerScanCard(new Set(), new Set(), 'type_size', undefined, new Set());
+	assert.strictEqual(scan.rules.length, 1);
+	assert.strictEqual(scan.rules[0].content.mode, 'exact');
+	assert.strictEqual(scan.rules[0].content.expected, IMSI_DATA);
 });
 
 // --- result report (aspects, summary, matching records) ---
@@ -1040,9 +1051,11 @@ test('access rules are captured from a snapshot rule', () => {
 	const rule = profilerBuildFileRuleFromSnapshot(snap.files[1], new Set(), null, 'type_size', null, arrs);
 	assert.deepStrictEqual(rule.accessRules,
 		{ expected: ['AM 0x01 (READ/SEARCH (EF) / DELETE FILE child (DF)): ADM1 (verify)'] });
-	// without the ARR copies nothing is captured
+	// without the ARR copies the reference is captured as unresolved, so the
+	// check reports it instead of looking clean (v4.5.0)
 	const bare = profilerBuildFileRuleFromSnapshot(snap.files[1], new Set(), null, 'type_size', null, []);
-	assert.strictEqual(bare.accessRules, undefined);
+	assert.deepStrictEqual(bare.accessRules,
+		{ expected: [], unresolved: true, ref: '2F0602', reason: 'no copy' });
 });
 
 test('profilerRunRule checks the access rules against the ARR copies', async () => {
@@ -1296,8 +1309,9 @@ test('the access-rules editor renders structured rows', () => {
 	_profilerArrOpen = {};
 	// Check opens the block, None hides it
 	assert.ok(html.includes('_profilerArrOpen[i] = on;'), 'the radio drives the visibility');
-	// a fresh draft resets the open blocks
-	assert.ok(html.includes("_profilerArrOpen = {};\n\tprofilerSetView('editor');"), 'profilerEdit resets the blocks');
+	// a fresh draft resets the open blocks and the bulk selection
+	assert.ok(html.includes("_profilerArrOpen = {};\n\t_profilerRuleSel = new Set();\n\t_profilerBulkMsg = '';"),
+		'profilerEdit resets the blocks and the selection');
 	delete global.t;
 });
 
@@ -1374,8 +1388,12 @@ test('the access-rules report block marks missing and extra lines', () => {
 	assert.ok(html.includes('\u2713 B'), html);
 	assert.ok(html.includes('+ C'), html);
 	const unres = profilerAccessRulesDiffHtml({ label: 'accessRules', ok: false, unresolved: true,
-		expected: ['A'], actual: null, missing: [], extra: [] });
+		expected: ['A'], actual: null, missing: [], extra: [],
+		unresolvedRef: '2F0603', unresolvedReason: 'record out of range' });
 	assert.ok(unres.includes('could not be resolved'), unres);
+	assert.ok(unres.includes('2F0603'), 'the reference is named: ' + unres);
+	assert.ok(unres.includes('record out of range'), unres);
+	assert.ok(!unres.includes('no cached EF.ARR'), 'the generic note is gone: ' + unres);
 	const noref = profilerAccessRulesDiffHtml({ label: 'accessRules', ok: false,
 		expected: ['A'], actual: null, missing: ['A'], extra: [] });
 	assert.ok(noref.includes('no EF.ARR reference'), noref);
@@ -1864,7 +1882,7 @@ test('profilerScanCard snapshot mode builds snapshot entries with ICCID', async 
 		}
 		throw new Error('unexpected ' + path);
 	};
-	const files = await profilerScanCard(new Set(), new Set(), 'exact', undefined, new Set(), 'snapshot');
+	const files = (await profilerScanCard(new Set(), new Set(), 'exact', undefined, new Set(), 'snapshot')).rules;
 	assert.strictEqual(files.length, 2);
 	assert.ok(!files[0].fciMode, 'snapshot entries carry no FCI mode');
 	assert.strictEqual(profilerSnapshotIccid(files), '8970119000004600098');
@@ -1892,7 +1910,7 @@ test('profilerScanCard walks nested dirs with their parent path, not their own s
 		if (path === '/api/read') return { success: true, data: 'AA' };
 		throw new Error('unexpected ' + path);
 	};
-	const files = await profilerScanCard(new Set(), new Set(), 'type', undefined, new Set(), 'snapshot');
+	const files = (await profilerScanCard(new Set(), new Set(), 'type', undefined, new Set(), 'snapshot')).rules;
 	// MF root has no parent; DF.GSM must be looked up under MF, not under itself
 	assert.deepStrictEqual(treeCalls.map(b => b.parent_path), [undefined, ['MF']]);
 	assert.deepStrictEqual(files.map(f => f.path).sort(), ['MF/2F00', 'MF/7F20/6F3A']);
@@ -2052,6 +2070,1442 @@ test('Back to list and Save return to the current profiler pill list', () => {
 		delete global.snapshots;
 		delete global.profiles;
 		delete global.profilerDraft;
+	}
+});
+
+// ---- the effective SFI and its checks (v4.5.0) ---------------------------
+// TS 102 221 V18.4.0 §11.1.1.4.8 (p. 98): '88' length 1 carries the SFI in
+// b8..b4 (b3..b1 zero), length 0 = not supported; without '88' the SFI is the
+// FID's low 5 bits (§8.3: the code is 1..30).  The bench card's vectors:
+// ADF.USIM/EF.IMSI '88 01 38' -> 7, ADF.USIM/EF.ARR '88 01 B8' -> 23,
+// MF/7F10/5F3A/EF.ADN '88 01 50' -> 10, ADF.USIM/EF.SPN '88 00' -> null.
+
+test('fcpSfiEffective decodes the 88 DO, its absence and the GSM form', () => {
+	// explicit values (b8..b4, bits b3..b1 clear)
+	assert.deepStrictEqual(fcpSfiEffective('62138202382183026F078A01058B032F0606880138', 'A0000000871002/6F07'),
+		{ value: '07', source: 'explicit' });
+	assert.deepStrictEqual(fcpSfiEffective('62138202382183026F068A01058B032F06068801B8', 'A0000000871002/6F06'),
+		{ value: '17', source: 'explicit' });
+	assert.deepStrictEqual(fcpSfiEffective('62138202382183024F3A8A01058B032F0606880150', 'MF/7F10/5F3A/4F3A'),
+		{ value: '0A', source: 'explicit' });
+	// length 0: "the SFI is not supported for the selected file"
+	assert.deepStrictEqual(fcpSfiEffective('62138202382183026F468A01058B032F06068800', 'A0000000871002/6F46'),
+		{ value: null, source: 'not-supported' });
+	// absent: the FID's low 5 bits (the '83' DO, else the path's FID)
+	assert.deepStrictEqual(fcpSfiEffective('62108202382183026F078A01058B032F0606', 'A0000000871002/6F07'),
+		{ value: '07', source: 'derived' });
+	assert.deepStrictEqual(fcpSfiEffective('6207820238218A0105', 'MF/7F10/5F3A/4F3A'),
+		{ value: '1A', source: 'derived' });
+	// neither an FCP nor a FID: unknown (the check reports unverifiable), with
+	// the detail naming the actual cause
+	assert.deepStrictEqual(fcpSfiEffective('6203820101', 'ADF.USIM/EF.IMSI'),
+		{ value: null, source: 'unknown', detail: 'no-fid' });
+	// a 2G SIM's TS 51 011 response is no FCP (that interface has no SFI);
+	// "not supported" needs the known GSM form, otherwise it is unknown
+	assert.deepStrictEqual(fcpSfiEffective('0000000164', 'MF/7F10/6F3A', 'gsm'),
+		{ value: null, source: 'not-supported' });
+	assert.deepStrictEqual(fcpSfiEffective('0000000164', 'MF/7F10/6F3A'),
+		{ value: null, source: 'unknown', detail: 'not-fcp', body: '0000' });
+	// a malformed 88 (b3..b1 set), an out-of-range value and a length > 1 are
+	// unknown - they must not pass a null ("not supported") expectation - and
+	// the detail names the cause with the raw value
+	assert.deepStrictEqual(fcpSfiEffective('6203880139', 'MF/2FE2'),
+		{ value: null, source: 'unknown', detail: 'malformed', raw: '39' });
+	assert.deepStrictEqual(fcpSfiEffective('62038801F8', 'MF/2FE2'),
+		{ value: null, source: 'unknown', detail: 'range', raw: 'F8' });
+	assert.deepStrictEqual(fcpSfiEffective('620488020038', 'MF/2FE2'),
+		{ value: null, source: 'unknown', detail: 'length', raw: '0038' });
+	// a capture stores undefined for the unknown state
+	assert.strictEqual(profilerSfiRuleValue(fcpSfiEffective('6203880139', 'MF/2FE2')), undefined);
+	assert.strictEqual(profilerSfiRuleValue(fcpSfiEffective('62138202382183026F468A01058B032F06068800', 'MF/2FE2')), null);
+});
+
+test('both scan paths capture the effective SFI', async () => {
+	const fci = '62138202382183026F078A01058B032F0606880138';
+	const rule = profilerBuildFileRuleFromSnapshot({
+		path: 'A0000000871002/6F07', name: 'EF.IMSI', fileType: 'transparent',
+		fileSize: 9, recordLen: null, numRecords: null, fciHex: fci, content: null,
+	}, new Set(), new Set(), 'type_size', new Set(), [], 'full');
+	assert.strictEqual(rule.sfi, '07');
+	// the live builder: /api/select's fci_hex feeds the same helper
+	mockFetch({
+		'/api/select': () => ({ name: 'EF.IMSI', fid: '6F07', file_type: 'transparent',
+			file_size: 9, record_len: null, num_of_rec: null, exists: true, fci_hex: fci }),
+		'/api/arr': () => ({ ok: false, arrs: [] }),
+	});
+	const live = await profilerBuildFileRule('A0000000871002/6F07', { fid: '6F07' },
+		new Set(['6F07']), new Set(['EF.IMSI']), 'type_size_sfi');
+	assert.strictEqual(live.sfi, '07');
+});
+
+test('the SFI setter stores a value or null (the input is 2 hex)', () => {
+	global.profilerDraft = { rules: [{ type: 'file', path: 'MF/2FE2' }] };
+	try {
+		profilerUpdateRuleSfi(0, '0a');
+		assert.strictEqual(global.profilerDraft.rules[0].sfi, '0A');
+		profilerUpdateRuleSfi(0, '');
+		assert.strictEqual(global.profilerDraft.rules[0].sfi, null);
+	} finally {
+		delete global.profilerDraft;
+	}
+});
+
+test('type_size_sfi compares the effective SFI symmetrically', async () => {
+	const fciExplicit = '62138202382183026F078A01058B032F0606880138';
+	const fciZero = '62138202382183026F468A01058B032F06068800';
+	const fciDerived = '62108202382183026F078A01058B032F0606';
+	const fciBare = '6203820101';
+	const src = fci => ({
+		select: async () => ({ exists: true, file_type: 'transparent', file_size: 9,
+			record_len: null, num_of_rec: null, fci_hex: fci }),
+		read: async () => ({ success: false }),
+		arrs: () => [],
+	});
+	const base = { type: 'file', path: 'A0000000871002/6F07', name: 'EF.IMSI',
+		fileType: 'transparent', fileSize: 9, recordLen: null, numRecords: null,
+		fciMode: 'type_size_sfi' };
+	// equal explicit
+	let res = await profilerRunRule({ ...base, sfi: '07' }, src(fciExplicit));
+	assert.strictEqual(res.status, 'pass');
+	let c = res.checks.find(x => x.label === 'sfi');
+	assert.strictEqual(c.ok, true);
+	assert.strictEqual(c.source, 'explicit');
+	// a derived value that matches does not fail on the representation
+	res = await profilerRunRule({ ...base, sfi: '07' }, src(fciDerived));
+	assert.strictEqual(res.status, 'pass');
+	assert.strictEqual(res.checks.find(x => x.label === 'sfi').source, 'derived');
+	// a different value
+	res = await profilerRunRule({ ...base, sfi: '08' }, src(fciExplicit));
+	assert.strictEqual(res.status, 'fail');
+	assert.strictEqual(res.checks.find(x => x.label === 'sfi').ok, false);
+	// null (88 length 0 = not supported) is a state of its own
+	res = await profilerRunRule({ ...base, sfi: null }, src(fciZero));
+	assert.strictEqual(res.status, 'pass');
+	res = await profilerRunRule({ ...base, sfi: '07' }, src(fciZero));
+	assert.strictEqual(res.status, 'fail');
+	// a legacy rule keeps sfi undefined: the check is skipped, no aspect
+	res = await profilerRunRule({ ...base, sfi: undefined }, src(fciZero));
+	assert.strictEqual(res.checks.some(x => x.label === 'sfi'), false);
+	assert.strictEqual(res.status, 'pass');
+	// neither an 88 nor a FID: unverifiable, not a silent pass
+	res = await profilerRunRule({ ...base, path: 'ADF.USIM/EF.IMSI', sfi: '07' }, src(fciBare));
+	assert.strictEqual(res.status, 'error');
+	assert.strictEqual(res.checks.find(x => x.label === 'sfi').unverifiable, true);
+	// the aspect marks it
+	const aspects = profilerResultAspects(res);
+	assert.ok(aspects.some(a => a.key === 'SFI' && !a.ok));
+});
+
+test('profilerValidateProfile keeps the SFI tri-state and unresolved blocks', () => {
+	const p = rule => ({ name: 'P', rules: [Object.assign({ type: 'file', path: 'MF/2FE2' }, rule)] });
+	assert.strictEqual(profilerValidateProfile(p({})), null);
+	assert.strictEqual(profilerValidateProfile(p({ sfi: null })), null);
+	assert.strictEqual(profilerValidateProfile(p({ sfi: '07' })), null);
+	assert.strictEqual(profilerValidateProfile(p({ fciMode: 'type_size_sfi', sfi: '1A' })), null);
+	// the effective SFI is 1..30 (hex 01..1E); 00/1F/38 are impossible
+	assert.strictEqual(profilerValidateProfile(p({ sfi: '01' })), null);
+	assert.strictEqual(profilerValidateProfile(p({ sfi: '1E' })), null);
+	assert.match(profilerValidateProfile(p({ sfi: '00' })), /Invalid SFI/);
+	assert.match(profilerValidateProfile(p({ sfi: '1F' })), /Invalid SFI/);
+	assert.match(profilerValidateProfile(p({ sfi: '38' })), /Invalid SFI/);
+	assert.match(profilerValidateProfile(p({ sfi: '7' })), /Invalid SFI/);
+	assert.match(profilerValidateProfile(p({ sfi: '0x' })), /Invalid SFI/);
+	assert.match(profilerValidateProfile(p({ fciMode: 'type_size_sfi ' })), /Invalid FCP\/FCI mode/);
+	// an unresolved access-rules capture is kept as it is
+	assert.strictEqual(profilerValidateProfile(p({
+		accessRules: { expected: [], unresolved: true, ref: '6F0601', reason: 'no copy' },
+	})), null);
+	// a JSON round trip keeps every new field
+	const profile = p({ fciMode: 'type_size_sfi', sfi: '07',
+		accessRules: { expected: [], unresolved: true, ref: '6F0601', reason: 'no rules' } });
+	const round = JSON.parse(JSON.stringify(profile));
+	assert.strictEqual(profilerValidateProfile(round), null);
+	assert.strictEqual(round.rules[0].sfi, '07');
+	assert.strictEqual(round.rules[0].accessRules.unresolved, true);
+});
+
+test('the rule editor offers the SFI mode and its field', () => {
+	const fn = /function profilerRenderRule\(i, r\)[\s\S]*?\n\}/.exec(html)[0];
+	assert.ok(fn.includes('<option value="type_size_sfi"'), 'the mode option');
+	assert.ok(fn.includes("t('Filetype + size + SFI (FCP)')"));
+	assert.ok(/if \(fciMode === 'type_size_sfi'\) \{/.test(fn), 'the field is mode-gated');
+	assert.ok(fn.includes('profilerUpdateRuleSfi('));
+	assert.ok(fn.includes("t('SFI (2 hex)')"));
+	assert.ok(fn.includes('maxlength="2"'));
+	assert.ok(fn.includes("t('not checked')") && fn.includes("t('not supported')"),
+		'the empty field names its two states');
+});
+
+test('the scan dialog offers the SFI mode and the access-rule selector', () => {
+	assert.match(html, /<option value="type_size" selected data-l10n="Filetype \+ size \(FCP\)">/);
+	assert.match(html, /<option value="type_size_sfi" data-l10n="Filetype \+ size \+ SFI \(FCP\)">/);
+	assert.match(html, /id="profiler-scan-arr-mode"/);
+	assert.match(html, /<option value="full" selected data-l10n="All decoded rules \(exact\)">/);
+	assert.match(html, /<option value="rw" data-l10n="Read\/write only \(contains\)">/);
+	assert.match(html, /<option value="none" data-l10n="None">None<\/option>/);
+});
+
+// ---- the access-rules capture modes and unresolved references (v4.5.0) ----
+// 8B 03 6F06 01: record 1 of the DF's EF.ARR copy
+const ARR_FCI = '621A82054221000F0583026F4F8A01058B036F06018802004B8801B0';
+
+test('the access-rule capture selector filters and marks containment', () => {
+	// one READ rule and one DELETE-only rule in the record
+	// one record, two AM_DO/SC_DO pairs: READ always, then DELETE (self)
+	const arrs = [{ fid: '6F06', path: 'MF/7F20/6F06', records: ['80010190008001409000'] }];
+	const full = profilerArrCapture(ARR_FCI, arrs, 'MF/7F20/6F07', 'full');
+	assert.strictEqual(full.expected.length, 2);
+	assert.strictEqual(full.mode, undefined);
+	const rw = profilerArrCapture(ARR_FCI, arrs, 'MF/7F20/6F07', 'rw');
+	assert.strictEqual(rw.mode, 'contains');
+	assert.deepStrictEqual(rw.expected, [full.expected[0]]);
+	assert.strictEqual(profilerArrRuleIsRw(full.expected[0]), true);
+	assert.strictEqual(profilerArrRuleIsRw(full.expected[1]), false);
+	assert.strictEqual(profilerArrCapture(ARR_FCI, arrs, 'MF/7F20/6F07', 'none'), null);
+	// no 8B at all: no block, whatever the mode
+	assert.strictEqual(profilerArrCapture('620B8202382183026F4F8A0105', arrs, 'MF/7F20/6F07', 'full'), null);
+});
+
+test('an unresolved 8B reference is captured with its reason', () => {
+	// no copy at all
+	assert.deepStrictEqual(profilerArrCapture(ARR_FCI, [], 'MF/7F20/6F07', 'full'),
+		{ expected: [], unresolved: true, ref: '6F0601', reason: 'no copy' });
+	// the referenced record is out of range
+	const rec9 = '621A82054221000F0583026F4F8A01058B036F06098802004B8801B0';
+	assert.strictEqual(profilerArrCapture(rec9, [{ fid: '6F06', path: 'MF/7F20/6F06', records: ['8001019000'] }],
+		'MF/7F20/6F07', 'full').reason, 'record out of range');
+	// the record decodes to no rules
+	assert.strictEqual(profilerArrCapture(ARR_FCI, [{ fid: '6F06', path: 'MF/7F20/6F06', records: [''] }],
+		'MF/7F20/6F07', 'full').reason, 'no rules');
+	// a malformed 8B (8B 02 6F06: a 4-nibble value)
+	const malformed = '620F8202382183026F4F8A01058B026F06';
+	const bad = profilerArrCapture(malformed, [], 'MF/7F20/6F07', 'full');
+	assert.strictEqual(bad.reason, 'malformed');
+	assert.strictEqual(bad.ref, '6F06');
+});
+
+test('the editor shows an unresolved capture as a read-only note', () => {
+	global.t = s => s;
+	_profilerArrOpen[0] = true;
+	const rule = { type: 'file', path: 'MF/7F20/6F07', fciMode: 'type_size',
+		accessRules: { expected: [], unresolved: true, ref: '6F0601', reason: 'no copy' } };
+	try {
+		global.profilerDraft = { rules: [rule] };
+		const out = profilerRenderAccessRulesEditor(0, rule);
+		assert.ok(out.includes('did not resolve'), out);
+		assert.ok(out.includes('6F0601'), out);
+		assert.ok(out.includes('no EF.ARR copy'), out);
+		assert.ok(!out.includes('Captured when the profile is created'), out);
+	} finally {
+		delete global.profilerDraft;
+		delete global.t;
+		_profilerArrOpen[0] = false;
+	}
+});
+
+test('an unresolved captured reference reports the check as unverifiable', async () => {
+	global.t = s => s;
+	const fci = '6213820238218A01058B032F0606';
+	const src = {
+		select: async () => ({ exists: true, file_type: 'transparent', file_size: 4,
+			record_len: null, num_of_rec: null, fci_hex: fci }),
+		read: async () => ({ success: false }),
+		arrs: () => [],
+	};
+	const rule = { type: 'file', path: 'MF/7F20/6F07', name: 'EF.X',
+		fileType: 'transparent', fileSize: 4, recordLen: null, numRecords: null,
+		accessRules: { expected: [], unresolved: true, ref: '6F0601', reason: 'no copy' } };
+	const res = await profilerRunRule(rule, src);
+	assert.strictEqual(res.status, 'error');
+	const c = res.checks.find(x => x.label === 'accessRules');
+	assert.strictEqual(c.unresolved, true);
+	assert.deepStrictEqual(c.expected, []);
+	assert.strictEqual(c.unresolvedRef, '6F0601');
+	assert.strictEqual(c.unresolvedReason, 'no copy');
+	delete global.t;
+});
+
+test('the access-rules check resolves a DF on demand, deepest first', async () => {
+	const FCI = '621A82054221000F0583026F4F8A01058B036F06018802004B8801B0';
+	const copy = { fid: '6F06', path: 'A0000000871002/6F06', records: ['8001019000'] };
+	const alw = fcpArrRules({ fid: '6F06', record: 1 }, [copy], 'A0000000871002/6F06').rules[0];
+	const rule = { type: 'file', path: 'A0000000871002/6F07', name: 'EF.IMSI',
+		fileType: 'transparent', fileSize: 4, recordLen: null, numRecords: null,
+		accessRules: { expected: [alw] } };
+	const src = (arrs, resolve) => ({
+		select: async () => ({ exists: true, file_type: 'transparent', file_size: 4,
+			record_len: null, num_of_rec: null, fci_hex: FCI }),
+		read: async () => ({ success: false }),
+		arrs: () => arrs,
+		resolveArr: resolve,
+	});
+	// a cache miss: the file's own DF is asked, deepest first; one hit stops
+	let calls = [];
+	let res = await profilerRunRule(rule, src([], async df => {
+		calls.push(df);
+		return df === 'ADF.USIM' ? copy : null;
+	}));
+	assert.strictEqual(res.status, 'pass', JSON.stringify(res.checks));
+	assert.deepStrictEqual(calls, ['ADF.USIM']);
+	// a cache hit never calls the resolver
+	calls = [];
+	res = await profilerRunRule(rule, src([copy], async df => { calls.push(df); return null; }));
+	assert.strictEqual(res.status, 'pass');
+	assert.deepStrictEqual(calls, []);
+	// no copy anywhere: walk up to MF, then unverifiable
+	calls = [];
+	res = await profilerRunRule(rule, src([], async df => { calls.push(df); return null; }));
+	assert.deepStrictEqual(calls, ['ADF.USIM', 'MF']);
+	assert.strictEqual(res.status, 'error');
+	assert.strictEqual(res.checks.find(x => x.label === 'accessRules').unresolved, true);
+});
+
+test('pysimArrResolve relabels, merges and caches per card session', async () => {
+	const calls = [];
+	global.pysimFetch = async (path, body) => {
+		calls.push({ path, body });
+		return { ok: true, arr: { fid: '6F06', path: 'ADF.ISIM/6F06', record_len: 10,
+			num_records: 1, records: ['8001019000'] } };
+	};
+	_pysimCardSession = 5;
+	_pysimArrCache = { session: 5, arrs: [] };
+	_pysimArrResolved = { session: null, byDf: {} };
+	try {
+		const copy = await pysimArrResolve('ADF.ISIM');
+		assert.strictEqual(copy.path, 'ADF.ISIM/6F06');
+		assert.deepStrictEqual(calls[0], { path: '/api/arr/resolve', body: { df: 'ADF.ISIM' } });
+		// merged into the session cache once
+		assert.strictEqual(_pysimArrCache.arrs.length, 1);
+		// a second call is served from the per-session memo
+		await pysimArrResolve('ADF.ISIM');
+		assert.strictEqual(calls.length, 1);
+		// a new card session re-reads
+		_pysimCardSession = 6;
+		_pysimArrCache = { session: 6, arrs: [] };
+		await pysimArrResolve('ADF.ISIM');
+		assert.strictEqual(calls.length, 2);
+		// a miss is memoized too (one request per DF per session)
+		global.pysimFetch = async () => ({ ok: false, arr: null });
+		_pysimArrResolved = { session: 6, byDf: {} };
+		assert.strictEqual(await pysimArrResolve('MF/1234'), null);
+		assert.strictEqual(await pysimArrResolve('MF/1234'), null);
+	} finally {
+		delete global.pysimFetch;
+		_pysimCardSession = null;
+		_pysimArrCache = null;
+		_pysimArrResolved = { session: null, byDf: {} };
+	}
+});
+
+// ---- the profile-creation report (v4.5.0 round 2) ------------------------
+
+test('the card scan counts its stats', async () => {
+	global.pysimCustomFiles = [];
+	global.pysimFetch = async (path, body) => {
+		if (path === '/api/tree') return { exists: true, name: 'MF', children: [
+			{ name: 'EF.ICCID', fid: '2fe2', isDir: false },
+			{ name: 'EF.IMSI', fid: '6f07', isDir: false },
+			{ name: 'EF.ADN', fid: '6f3a', isDir: false },
+		] };
+		if (path === '/api/select') {
+			const fid = body.path.split('/').pop().toUpperCase();
+			if (fid === '6F07') return { exists: false };
+			return { name: 'EF.' + fid, fid: fid, file_type: 'transparent', file_size: 2,
+				record_len: null, num_of_rec: null, exists: true, fci_hex: '6203820101' };
+		}
+		if (path === '/api/read') {
+			if (body.path.endsWith('6F3A'))
+				return { success: false, sw: '6982', error: 'security status not satisfied' };
+			return { success: true, data: 'AABB' };
+		}
+		if (path === '/api/arr') return { ok: false, arrs: [] };
+		throw new Error('unexpected fetch: ' + path);
+	};
+	try {
+		const scan = await profilerScanCard(new Set(), new Set(), 'type_size');
+		assert.strictEqual(scan.stats.visited, 3);
+		assert.strictEqual(scan.stats.created, 2);
+		assert.strictEqual(scan.stats.absent, 1);
+		assert.strictEqual(scan.stats.withContents, 1);
+		assert.strictEqual(scan.stats.withAccess, 0);
+		assert.strictEqual(scan.stats.noArrRef, 2);
+		assert.deepStrictEqual(scan.stats.arrUnresolved, []);
+		assert.deepStrictEqual(scan.stats.unreadable, [{ path: 'MF/6F3A',
+			sw: '6982', error: 'security status not satisfied' }]);
+		// the present-path set carries the visited nodes and their ancestors
+		assert.ok(scan.stats.presentPaths.includes('MF'));
+		assert.ok(scan.stats.presentPaths.includes('MF/2FE2'));
+		assert.ok(scan.stats.presentPaths.includes('MF/6F3A'));
+		assert.strictEqual(scan.stats.sourceKind, 'card');
+		assert.strictEqual(scan.stats.fciMode, 'type_size');
+		assert.strictEqual(scan.stats.arrMode, 'full');
+	} finally {
+		delete global.pysimFetch;
+		delete global.pysimCustomFiles;
+	}
+});
+
+const CREATE_ARR_FCI = '621A82054221000F0583026F4F8A01058B036F06018802004B8801B0';
+
+test('the snapshot scan counts access rules and unresolved references', async () => {
+	const snap = { files: [
+		{ path: 'MF/7F20/6F06', name: 'EF.ARR', fileType: 'linear_fixed', recordLen: 5,
+		  numRecords: 1, content: { kind: 'record', records: [{ num: 1, data: '8001019000' }] } },
+		{ path: 'MF/7F20/6F07', name: 'EF.A', fileType: 'transparent', fciHex: CREATE_ARR_FCI,
+		  content: { kind: 'transparent', data: 'AA' } },
+		{ path: 'MF/7F20/6F08', name: 'EF.B', fileType: 'transparent', fciHex: CREATE_ARR_FCI,
+		  content: { kind: 'transparent', data: 'BB' } },
+		{ path: 'MF/7F20/6F09', name: 'EF.C', fileType: 'transparent',
+		  fciHex: '621A82054221000F0583026F4F8A01058B036F06098802004B8801B0',
+		  content: { kind: 'transparent', data: 'CC' } },
+		{ path: 'MF/7F20/6F0A', name: 'EF.D', fileType: 'transparent', fciHex: '6203820101',
+		  content: { kind: 'transparent', data: 'DD' } },
+	] };
+	let scan = await profilerScanSnapshot(snap, new Set(), new Set(), 'type_size', new Set(), null, 'full');
+	assert.strictEqual(scan.stats.created, 5);
+	assert.strictEqual(scan.stats.withContents, 5);
+	assert.strictEqual(scan.stats.withAccess, 2);
+	assert.strictEqual(scan.stats.accessExact, 2);
+	assert.strictEqual(scan.stats.accessContains, 0);
+	assert.deepStrictEqual(scan.stats.arrUnresolved.map(x => x.path), ['MF/7F20/6F09']);
+	assert.strictEqual(scan.stats.arrUnresolved[0].reason, 'record out of range');
+	assert.strictEqual(scan.stats.noArrRef, 2);   // EF.ARR and EF.D
+	scan = await profilerScanSnapshot(snap, new Set(), new Set(), 'type_size', new Set(), null, 'rw');
+	assert.strictEqual(scan.stats.accessContains, 2);
+	assert.strictEqual(scan.stats.accessExact, 0);
+	// an uncaptured content is unreadable; an ignored one is not
+	const noContent = { files: [
+		{ path: 'MF/7F20/6F07', name: 'EF.A', fileType: 'transparent', content: null },
+		{ path: 'MF/7F20/6F08', name: 'EF.B', fileType: 'transparent', content: null },
+	] };
+	scan = await profilerScanSnapshot(noContent, new Set(['6F07']), new Set(), 'type_size', new Set(), null, 'full');
+	assert.deepStrictEqual(scan.stats.unreadable,
+		[{ path: 'MF/7F20/6F08', sw: '', error: '', reason: 'not-captured' }]);
+});
+
+test('the creation report summary counts the scan and its services', () => {
+	global.t = s => s;
+	try {
+		const stats = { created: 3, visited: 4, absent: 1, withContents: 2,
+			withAccess: 2, accessExact: 1, accessContains: 1, noArrRef: 1,
+			unreadable: [{}, {}], arrUnresolved: [{}],
+			services: { tables: 2, missing: [{}, {}, {}], unchecked: [{}] } };
+		const html = profilerCreateSummaryHtml(stats);
+		assert.ok(html.includes('Rules created') && html.includes('>3<'), html);
+		assert.ok(html.includes('Files visited') && html.includes('>4<'), html);
+		assert.ok(html.includes('Absent (SELECT failed)') && html.includes('>1<'), html);
+		assert.ok(html.includes('Contents captured') && html.includes('>2<'), html);
+		assert.ok(html.includes('Access rules captured')
+			&& html.includes('>2 (exact 1, contains 1)<'), html);
+		assert.ok(html.includes('No EF.ARR reference'), html);
+		assert.ok(html.includes('Unreadable files') && html.includes('>2<'), html);
+		assert.ok(html.includes('Unresolved EF.ARR references'), html);
+		assert.ok(html.includes('Service tables read'), html);
+		assert.ok(html.includes('Missing files for enabled services'), html);
+		assert.ok(html.includes('Unchecked services'), html);
+	} finally {
+		delete global.t;
+	}
+});
+
+test('the creation report lists the problems and the clean state', () => {
+	global.t = s => s;
+	try {
+		const stats = {
+			unreadable: [{ path: 'MF/7F20/6F3A', sw: '6982', error: '' },
+				{ path: 'MF/2FE2', sw: '', error: '', reason: 'not-captured' }],
+			arrUnresolved: [{ path: 'MF/7F20/6F07', ref: '6F0601', reason: 'no copy' }],
+			services: { tables: 1,
+				missing: [{ service: 'FDN', table: 'UST', role: 'EF.FDN', path: 'ADF.USIM/6F3B' }],
+				unchecked: [] },
+		};
+		let html = profilerCreateListsHtml(stats);
+		assert.ok(html.includes('Unreadable files (2)'), html);
+		assert.ok(html.includes('SW 6982'), html);
+		assert.ok(html.includes('not captured in the snapshot'), html);
+		assert.ok(html.includes('Broken access references (1)'), html);
+		assert.ok(html.includes('6F0601') && html.includes('no EF.ARR copy'), html);
+		assert.ok(html.includes('Missing files for enabled services (1)'), html);
+		assert.ok(html.includes('FDN') && html.includes('UST')
+			&& html.includes('ADF.USIM/6F3B'), html);
+		// each list is hidden when empty; the clean state names a good result
+		html = profilerCreateListsHtml({ services: { tables: 1, missing: [], unchecked: [] } });
+		assert.ok(!html.includes('Unreadable files'), html);
+		assert.ok(!html.includes('Broken access references'), html);
+		assert.ok(!html.includes('Missing files for enabled services'), html);
+		assert.ok(html.includes('No problems found'), html);
+		// no service table: the services check is skipped, and the clean line
+		// must not contradict the skipped note (v4.5.0)
+		html = profilerCreateListsHtml({ services: { tables: 0, missing: [], unchecked: [] } });
+		assert.ok(html.includes('No service table was captured - the services check was skipped'), html);
+		assert.ok(!html.includes('No problems found'), html);
+		// the standard list error keeps its own line
+		html = profilerCreateListsHtml({ services: { tables: 1, missing: [], unchecked: [], error: 'list' } });
+		assert.ok(html.includes('The standard file list could not be loaded'), html);
+	} finally {
+		delete global.t;
+	}
+});
+
+test('the creation report modal shows the profile, the source and its sections', () => {
+	global.t = s => s;
+	const els = {};
+	global.document = { getElementById: id => (els[id] || (els[id] = { textContent: '', innerHTML: '' })) };
+	_profilerCreate = {
+		profile: { name: 'Bench' },
+		stats: { fciMode: 'type_size_sfi', arrMode: 'rw', created: 1, visited: 1,
+			services: { tables: 1, missing: [], unchecked: [] } },
+		sourceKind: 'card', sourceLabel: '8970119000004600098',
+	};
+	try {
+		profilerCreateRender();
+		assert.strictEqual(els['profiler-create-title'].textContent,
+			'Profile creation report: Bench');
+		const source = els['profiler-create-source'].textContent;
+		assert.ok(source.includes('Source: card 8970119000004600098'), source);
+		assert.ok(source.includes('Filetype + size + SFI (FCP)'), source);
+		assert.ok(source.includes('Read/write only (contains)'), source);
+		assert.ok(els['profiler-create-summary'].innerHTML.includes('Rules created'));
+		assert.ok(els['profiler-create-lists'].innerHTML.includes('No problems found'));
+	} finally {
+		delete global.document;
+		delete global.t;
+		_profilerCreate = null;
+	}
+});
+
+test('Open the editor stores the draft, Discard drops it after a confirmation', async () => {
+	const calls = [];
+	const modal = { classList: {
+		add: c => calls.push('hide:' + c),
+		remove: c => calls.push('show:' + c) } };
+	global.document = { getElementById: id => (id === 'profiler-create-modal' ? modal : null) };
+	global.profiles = [];
+	global.profilerSave = () => calls.push('save');
+	global.profilerEdit = idx => calls.push('edit:' + idx);
+	global.t = s => s;
+	const stats = { services: { tables: 0, missing: [], unchecked: [] } };
+	try {
+		// Discard: confirmed, no store write
+		global.pysimConfirm = async () => { calls.push('confirm'); return true; };
+		_profilerCreate = { profile: { name: 'A' }, stats: stats, sourceKind: 'card', sourceLabel: '' };
+		await profilerCreateDiscard();
+		assert.deepStrictEqual(calls, ['confirm', 'hide:hidden']);
+		assert.strictEqual(global.profiles.length, 0);
+		assert.strictEqual(_profilerCreate, null);
+		// a cancelled confirmation keeps the draft
+		calls.length = 0;
+		global.pysimConfirm = async () => { calls.push('confirm'); return false; };
+		_profilerCreate = { profile: { name: 'B' }, stats: stats, sourceKind: 'card', sourceLabel: '' };
+		await profilerCreateDiscard();
+		assert.ok(_profilerCreate && _profilerCreate.profile.name === 'B');
+		assert.deepStrictEqual(calls, ['confirm']);
+		// Open the editor: the draft joins the store, then the editor opens
+		calls.length = 0;
+		_profilerCreate = { profile: { name: 'C' }, stats: stats, sourceKind: 'card', sourceLabel: '' };
+		profilerCreateOpenEditor();
+		assert.strictEqual(global.profiles.length, 1);
+		assert.strictEqual(global.profiles[0].name, 'C');
+		assert.deepStrictEqual(calls, ['hide:hidden', 'save', 'edit:0']);
+		assert.strictEqual(_profilerCreate, null);
+	} finally {
+		delete global.document;
+		delete global.profiles;
+		delete global.profilerSave;
+		delete global.profilerEdit;
+		delete global.pysimConfirm;
+		delete global.t;
+		_profilerCreate = null;
+	}
+});
+
+test('a profile scan shows the report before the editor', () => {
+	const fn = extractFunc(html, 'profilerScanStart', true);
+	assert.match(fn, /const scan = await profilerScanCard\(/);
+	assert.match(fn, /const scan = await profilerScanSnapshot\(/);
+	assert.match(fn, /profilerCreateOpen\(profile, scan\.stats, 'card'/);
+	assert.match(fn, /profilerCreateOpen\(profile, scan\.stats, 'snapshot'/);
+	assert.ok(!/profiles\.push\(/.test(fn), 'the draft is stored by the report only');
+	assert.ok(!/profilerEdit\(/.test(fn), 'the editor opens from the report');
+});
+
+test('the creation report modal and its buttons are wired', () => {
+	assert.ok(html.includes('id="profiler-create-modal"'));
+	assert.ok(html.includes('id="profiler-create-summary"'));
+	assert.ok(html.includes('id="profiler-create-lists"'));
+	assert.match(html, /onclick="profilerCreateOpenEditor\(\)"/);
+	assert.match(html, /onclick="profilerCreateDiscard\(\)"/);
+	assert.ok(html.includes('data-l10n="Open the editor"'));
+	assert.ok(html.includes('data-l10n="Discard"'));
+});
+
+test('a language switch re-renders the open creation report', () => {
+	// translatePage resets static labels; the report's title carries the
+	// profile name and its summary/lists are dynamic, so the switch must
+	// re-render them (v4.5.0).  This drives the router's switch path, not
+	// profilerCreateRender directly.
+	const els = {};
+	global.document = { getElementById: id => (els[id] || (els[id] = { textContent: '', innerHTML: '' })) };
+	const noop = () => {};
+	const stubs = ['pysimFsFilterRender', 'pysimUpdateAdmIndicator',
+		'pysimUpdatePinIndicator', 'pysimPinLegendRender',
+		'pysimUpdateCardActionLabels', 'pysimUpdateStateIndicator',
+		'spCntrPlaceholder', 'capRenderAnalysis', 'pysimCustomRender',
+		'profilerScanRefreshOptions', 'pysimServicesRender', 'cardsRender',
+		'cardsSetFormMode', 'scriptsRender', 'scriptsRebuildSelect'];
+	for (const name of stubs) global[name] = noop;
+	const origVisible = global.isViewVisible;
+	global.isViewVisible = () => false;
+	global._ramExplorerData = null;
+	global._pysimLastStatus = null;
+	global.t = s => 'EN:' + s;
+	_profilerCreate = {
+		profile: { name: 'Bench' },
+		stats: { fciMode: 'type_size', arrMode: 'full', created: 2,
+			services: { tables: 1, missing: [], unchecked: [] } },
+		sourceKind: 'card', sourceLabel: '8970119000004600098',
+	};
+	eval(extractFunc(html, 'refreshDynamicI18n'));
+	try {
+		refreshDynamicI18n();
+		assert.strictEqual(els['profiler-create-title'].textContent,
+			'EN:Profile creation report: Bench');
+		assert.ok(els['profiler-create-summary'].innerHTML.includes('EN:Rules created'),
+			els['profiler-create-summary'].innerHTML);
+		global.t = s => 'RU:' + s;
+		refreshDynamicI18n();
+		assert.strictEqual(els['profiler-create-title'].textContent,
+			'RU:Profile creation report: Bench');
+		assert.ok(els['profiler-create-summary'].innerHTML.includes('RU:Rules created'),
+			els['profiler-create-summary'].innerHTML);
+	} finally {
+		for (const name of stubs) delete global[name];
+		if (origVisible === undefined) delete global.isViewVisible;
+		else global.isViewVisible = origVisible;
+		delete global._ramExplorerData;
+		delete global._pysimLastStatus;
+		delete global._pysimAdmStateKey;
+		delete global._pysimPinStateKey;
+		delete global.document;
+		delete global.t;
+		_profilerCreate = null;
+	}
+});
+
+// ---- extra files in a profile check (v4.5.0 round 3) ---------------------
+
+test('a snapshot check lists its extra files informationally', async () => {
+	global.t = s => s;
+	const snapshot = { files: [
+		{ path: 'MF/2FE2', name: 'EF.ICCID', fileType: 'transparent', fileSize: 2,
+		  content: { kind: 'transparent', data: 'ABCD' } },
+		{ path: 'MF/6F07', name: 'EF.IMSI', fileType: 'transparent', fileSize: 2,
+		  content: { kind: 'transparent', data: 'AABB' } },
+	] };
+	const source = profilerSnapshotSource(snapshot);
+	const rule = { type: 'file', path: 'MF/2FE2', name: 'EF.ICCID',
+		fileType: 'transparent', fileSize: 2, fciMode: 'type_size' };
+	const res = await profilerRunRule(rule, source);
+	assert.strictEqual(res.status, 'pass');
+	const extra = await source.extraFiles(new Set([profilerCanonPath(rule.path)]));
+	assert.deepStrictEqual(extra.map(f => f.path), ['MF/6F07']);
+	const html = profilerExtraFilesHtml({ files: extra });
+	assert.ok(html.includes('not required to be absent'), html);
+	assert.ok(html.includes('MF/6F07'), html);
+	// an AID-rooted snapshot path matches its symbolic rule path
+	const aid = { files: [{ path: 'A0000000871002FF49FF0589/6F07', name: 'EF.IMSI' }] };
+	assert.deepStrictEqual(
+		await profilerSnapshotSource(aid).extraFiles(new Set([profilerCanonPath('ADF.USIM/6F07')])), []);
+	delete global.t;
+});
+
+test('the card file-set walker selects every node without reading contents', async () => {
+	global.pysimCustomFiles = [];
+	const selects = [];
+	global.pysimFetch = async (path, body) => {
+		if (path === '/api/tree') return { exists: true, name: 'MF', children: [
+			{ name: 'EF.ICCID', fid: '2fe2', isDir: false },
+			{ name: 'EF.IMSI', fid: '6f07', isDir: false },
+		] };
+		if (path === '/api/select') {
+			selects.push(body.path);
+			return { exists: body.path.endsWith('2FE2'), name: 'EF.ICCID' };
+		}
+		throw new Error('unexpected fetch: ' + path);
+	};
+	try {
+		const progress = [];
+		const present = await profilerWalkFileSet((d, tt) => progress.push([d, tt]));
+		assert.deepStrictEqual(present.map(f => f.path), ['MF/2FE2']);
+		assert.deepStrictEqual(selects, ['MF/2FE2', 'MF/6F07']);
+		assert.deepStrictEqual(progress, [[0, 2], [1, 2], [2, 2]]);
+		// the extra set is the present paths minus the rules
+		const source = {
+			extraFiles: async (paths, onProgress) =>
+				(await profilerWalkFileSet(onProgress)).filter(f => !paths.has(profilerCanonPath(f.path))),
+		};
+		assert.deepStrictEqual(
+			await source.extraFiles(new Set([profilerCanonPath('MF/2FE2')])), []);
+	} finally {
+		delete global.pysimFetch;
+		delete global.pysimCustomFiles;
+	}
+});
+
+test('the card walker reports a card-gone select as a failure', async () => {
+	global.pysimCustomFiles = [];
+	global.pysimFetch = async (path) => {
+		if (path === '/api/tree') return { exists: true, name: 'MF',
+			children: [{ name: 'EF.ICCID', fid: '2fe2', isDir: false }] };
+		return { success: false, exists: false, error: 'no card session', connected: false };
+	};
+	try {
+		await assert.rejects(profilerWalkFileSet(), /no card session/);
+	} finally {
+		delete global.pysimFetch;
+		delete global.pysimCustomFiles;
+	}
+});
+
+test('a tree error propagates instead of silently under-reporting', async () => {
+	global.pysimCustomFiles = [];
+	global.pysimFetch = async () => { throw new Error('tree failed'); };
+	try {
+		await assert.rejects(profilerWalkTree(), /tree failed/);
+		await assert.rejects(profilerWalkFileSet(), /tree failed/);
+	} finally {
+		delete global.pysimFetch;
+		delete global.pysimCustomFiles;
+	}
+});
+
+test('the extra-file block hides when empty and notes a walk failure', () => {
+	global.t = s => s;
+	try {
+		assert.strictEqual(profilerExtraFilesHtml(null), '');
+		assert.strictEqual(profilerExtraFilesHtml({ files: [] }), '');
+		const note = profilerExtraFilesHtml({ files: [], error: 'no card session' });
+		assert.ok(note.includes('could not be checked') && note.includes('no card session'), note);
+	} finally {
+		delete global.t;
+	}
+});
+
+test('the results header counts the extra files', () => {
+	global.t = s => s;
+	const els = {};
+	global.document = { getElementById: id => (els[id] || (els[id] = { textContent: '', innerHTML: '' })) };
+	profilerResults = [{ path: 'MF/2FE2', status: 'pass', checks: [] }];
+	profilerResultsHeader = { kind: 'profile', from: 'P', to: '8970' };
+	profilerResultsLabels = null;
+	_profilerMismatchOnly = false;
+	profilerRunInfo = { files: [{ path: 'MF/6F07' }, { path: 'MF/6F08' }] };
+	global.pysimCustomFiles = [];
+	try {
+		profilerRenderResultsView();
+		assert.ok(els['profiler-summary'].innerHTML.includes('Extra files:'),
+			els['profiler-summary'].innerHTML);
+		assert.ok(els['profiler-extra-files'].innerHTML.includes('MF/6F07'));
+		assert.ok(els['profiler-extra-files'].innerHTML.includes('(2)'));
+		// without extras both the count and the block are gone
+		profilerRunInfo = { files: [] };
+		profilerRenderResultsView();
+		assert.ok(!els['profiler-summary'].innerHTML.includes('Extra files:'));
+		assert.strictEqual(els['profiler-extra-files'].innerHTML, '');
+	} finally {
+		delete global.document;
+		delete global.t;
+		delete global.pysimCustomFiles;
+		profilerResults = null;
+		profilerRunInfo = null;
+		profilerResultsHeader = null;
+	}
+});
+
+test('the snapshot comparison keeps failing on extra files', () => {
+	const master = { files: [{ path: 'MF/2FE2' }] };
+	const check = { files: [{ path: 'MF/2FE2' }, { path: 'MF/6F07' }] };
+	const extra = profilerExtraFileResults(master, check);
+	assert.strictEqual(extra.length, 1);
+	assert.strictEqual(extra[0].path, 'MF/6F07');
+	assert.strictEqual(extra[0].status, 'fail');
+	assert.deepStrictEqual(extra[0].checks,
+		[{ label: 'extra file', expected: 'absent', actual: 'present', ok: false }]);
+});
+
+test('the profile run computes the extra set, the comparison does not', () => {
+	const fn = extractFunc(html, 'profilerRunProfile', true);
+	assert.match(fn, /source\.extraFiles/);
+	assert.match(fn, /Checking the file set:/);
+	assert.match(fn, /!extraResults/);
+	assert.match(fn, /profilerRunInfo = null/);
+});
+
+test('Check card with a null source defaults to the live source and walks', async () => {
+	// The runtime path: profilerCheck passes null ("the live card"), and both
+	// the rules and the extra-file walk must share the default source
+	// (v4.5.0: the walk used to dereference the null and throw after the last
+	// rule, leaving the cleared report empty).
+	global.t = s => s;
+	const els = {};
+	global.document = {
+		getElementById: id => (els[id] || (els[id] = { textContent: '', innerHTML: '' })),
+	};
+	const origSource = profilerLiveSource;
+	const origSetView = profilerSetView;
+	let walked = 0;
+	profilerLiveSource = () => ({
+		extraFiles: async (rulePaths, onProgress) => {
+			walked += 1;
+			if (onProgress) onProgress(1, 1);
+			return [{ path: 'MF/6F07', name: 'EF.IMSI' }];
+		},
+	});
+	profilerSetView = () => {};
+	// local, so the two stubbed profilerCheck tests keep their global stub
+	eval(extractFunc(html, 'profilerRunProfile', true));
+	try {
+		await assert.doesNotReject(profilerRunProfile({ name: 'P', rules: [] },
+			null, { kind: 'profile', from: 'P', to: '8970' }, null,
+			{ expected: 'P', actual: '8970', prefix: true }));
+		assert.strictEqual(walked, 1);
+		assert.ok(els['profiler-extra-files'].innerHTML.includes('MF/6F07'),
+			els['profiler-extra-files'].innerHTML);
+		assert.ok(els['profiler-summary'].innerHTML.includes('Extra files:'),
+			els['profiler-summary'].innerHTML);
+	} finally {
+		profilerLiveSource = origSource;
+		profilerSetView = origSetView;
+		delete global.document;
+		delete global.t;
+		profilerResults = null;
+		profilerResultsHeader = null;
+		profilerResultsLabels = null;
+		profilerRunInfo = null;
+	}
+});
+
+// ---- the bulk rule toolbar (v4.5.0 round 3) ------------------------------
+
+test('the bulk toolbar selects all, none and reports the count', () => {
+	global.t = s => s;
+	global.profilerDraft = { rules: [{ type: 'file', path: 'A' }, { type: 'file', path: 'B' }] };
+	_profilerRuleSel = new Set([0]);
+	_profilerBulkMsg = '';
+	try {
+		const html = profilerBulkToolbarHtml();
+		assert.ok(html.includes('Selected: 1 / 2'), html);
+		for (const action of ['profilerBulkSelectAll(true)', 'profilerBulkSelectAll(false)',
+			'profilerBulkContents(false)', 'profilerBulkContents(true)',
+			'profilerBulkAccess(false)', 'profilerBulkAccess(true)']) {
+			assert.ok(html.includes(action), action);
+		}
+	} finally {
+		delete global.t;
+		delete global.profilerDraft;
+		_profilerRuleSel = new Set();
+	}
+});
+
+test('the bulk actions only touch the selected rules', () => {
+	let renders = 0;
+	global.profilerRenderEditor = () => { renders += 1; };
+	global.t = s => s;
+	global.profilerDraft = { rules: [
+		{ type: 'file', path: 'A', content: { mode: 'exact', kind: 'transparent', expected: 'AA' },
+		  accessRules: { expected: ['r1'] } },
+		{ type: 'file', path: 'B', content: null, accessRules: null },
+		{ type: 'file', path: 'C', content: { mode: 'exact', kind: 'transparent', expected: 'CC' },
+		  accessRules: { expected: ['r3'], enabled: false } },
+	] };
+	_profilerRuleSel = new Set();
+	_profilerBulkMsg = '';
+	try {
+		profilerBulkSelectAll(true);
+		assert.strictEqual(_profilerRuleSel.size, 3);
+		assert.strictEqual(renders, 1);
+		profilerBulkSelectAll(false);
+		assert.strictEqual(_profilerRuleSel.size, 0);
+		// contents off across A (content), B (none), C (content)
+		profilerBulkSelectAll(true);
+		profilerBulkContents(false);
+		assert.strictEqual(global.profilerDraft.rules[0].content, null);
+		assert.strictEqual(global.profilerDraft.rules[2].content, null);
+		assert.ok(_profilerBulkMsg.includes('Changed 2, skipped 1'), _profilerBulkMsg);
+		// contents on restores nothing (the captured data was dropped)
+		profilerBulkContents(true);
+		assert.ok(_profilerBulkMsg.includes('Changed 0, skipped 3'), _profilerBulkMsg);
+		// the per-rule checkbox toggles the set
+		profilerBulkSelectAll(false);
+		profilerRuleSelect(1, true);
+		assert.deepStrictEqual([..._profilerRuleSel], [1]);
+		profilerRuleSelect(1, false);
+		assert.strictEqual(_profilerRuleSel.size, 0);
+		// access off: A is disabled, C already disabled (unchanged), B skipped
+		profilerBulkSelectAll(true);
+		_profilerBulkMsg = '';
+		profilerBulkAccess(false);
+		assert.strictEqual(global.profilerDraft.rules[0].accessRules.enabled, false);
+		assert.deepStrictEqual(global.profilerDraft.rules[0].accessRules.expected, ['r1'],
+			'the captured rules are preserved');
+		assert.ok(_profilerBulkMsg.includes('Changed 1, skipped 2'), _profilerBulkMsg);
+		// access on clears the flag on both disabled blocks
+		_profilerBulkMsg = '';
+		profilerBulkAccess(true);
+		assert.ok(!('enabled' in global.profilerDraft.rules[0].accessRules));
+		assert.ok(!('enabled' in global.profilerDraft.rules[2].accessRules));
+		assert.ok(_profilerBulkMsg.includes('Changed 2, skipped 1'), _profilerBulkMsg);
+	} finally {
+		delete global.profilerRenderEditor;
+		delete global.t;
+		delete global.profilerDraft;
+		_profilerRuleSel = new Set();
+		_profilerBulkMsg = '';
+	}
+});
+
+test('deleting a rule shifts the bulk selection', () => {
+	global.profilerRenderEditor = () => {};
+	global.profilerDraft = { rules: [{ type: 'file' }, { type: 'file' }, { type: 'file' }] };
+	_profilerRuleSel = new Set([0, 2]);
+	try {
+		profilerDeleteRule(0);
+		assert.strictEqual(global.profilerDraft.rules.length, 2);
+		// the deleted index leaves the set; the later rule shifts down
+		assert.deepStrictEqual([..._profilerRuleSel], [1]);
+	} finally {
+		delete global.profilerRenderEditor;
+		delete global.profilerDraft;
+		_profilerRuleSel = new Set();
+	}
+});
+
+test('the editor wires the bulk toolbar and the per-rule checkboxes', () => {
+	assert.ok(html.includes('id="profiler-bulk"'));
+	assert.ok(html.includes('data-profiler-rule-sel="'));
+	for (const fn of ['profilerBulkSelectAll', 'profilerBulkContents',
+		'profilerBulkAccess', 'profilerRuleSelect']) {
+		assert.ok(html.includes('function ' + fn + '('), fn);
+	}
+	assert.match(html, /onclick="profilerBulkContents\(false\)"/);
+	assert.match(html, /onclick="profilerBulkAccess\(true\)"/);
+});
+
+test('the bulk checkbox updates only the toolbar and the editor keeps the scroll', () => {
+	global.t = s => s;
+	const els = { 'profiler-bulk': { innerHTML: '' }, 'profiler-rules': { innerHTML: '' } };
+	global.document = { getElementById: id => els[id] || null };
+	global.profilerDraft = { rules: [{ type: 'file', path: 'A' }, { type: 'file', path: 'B' }] };
+	// the editor's rule body is outside this suite's scope: stub it
+	global.profilerRenderRule = (i, r) => '<div data-rule="' + i + '">' + r.path + '</div>';
+	const origWindow = global.window;
+	global.window = { scrollY: 480, calls: [], scrollTo(x, y) { this.calls.push([x, y]); } };
+	_profilerRuleSel = new Set();
+	_profilerBulkMsg = '';
+	eval(extractFunc(html, 'profilerRenderEditor'));
+	try {
+		profilerRenderEditor();
+		assert.deepStrictEqual(global.window.calls, [[0, 480]], 'the re-render restores the scroll');
+		const rendered = els['profiler-rules'].innerHTML;
+		assert.ok(rendered.includes('data-rule="1"'), rendered);
+		// a checkbox click updates the toolbar count only: no full re-render
+		// (which would reset the scroll and the checkbox's focus)
+		profilerRuleSelect(0, true);
+		assert.deepStrictEqual([..._profilerRuleSel], [0]);
+		assert.ok(els['profiler-bulk'].innerHTML.includes('Selected: 1 / 2'),
+			els['profiler-bulk'].innerHTML);
+		assert.strictEqual(els['profiler-rules'].innerHTML, rendered);
+		assert.deepStrictEqual(global.window.calls, [[0, 480]]);
+	} finally {
+		if (origWindow === undefined) delete global.window;
+		else global.window = origWindow;
+		delete global.profilerRenderRule;
+		delete global.profilerDraft;
+		delete global.document;
+		delete global.t;
+		_profilerRuleSel = new Set();
+	}
+});
+
+test('a walk failure renders the rule verdicts and the amber note', async () => {
+	// The extra-file walk is informational: a card that goes away mid-walk
+	// must not lose the rules' report (v4.5.0).
+	global.t = s => s;
+	global.pysimCustomFiles = [];
+	const els = {};
+	global.document = {
+		getElementById: id => (els[id] || (els[id] = { textContent: '', innerHTML: '' })),
+	};
+	const origSetView = profilerSetView;
+	profilerSetView = () => {};
+	eval(extractFunc(html, 'profilerRunProfile', true));
+	const source = {
+		select: async () => ({ exists: true, name: 'EF.ICCID',
+			file_type: 'transparent', file_size: 2, record_len: null, num_of_rec: null }),
+		read: async () => ({ success: true, data: 'AABB' }),
+		extraFiles: async () => { throw new Error('card gone mid-walk'); },
+	};
+	const rule = { type: 'file', path: 'MF/2FE2', name: 'EF.ICCID',
+		fileType: 'transparent', fileSize: 2, fciMode: 'type_size',
+		content: { mode: 'exact', kind: 'transparent', expected: 'AABB' } };
+	try {
+		await profilerRunProfile({ name: 'P', rules: [rule] }, source,
+			{ kind: 'profile', from: 'P', to: '8970' }, null,
+			{ expected: 'P', actual: '8970', prefix: true });
+		assert.ok(els['profiler-report'].innerHTML.includes('MF/2FE2'),
+			els['profiler-report'].innerHTML);
+		assert.ok(els['profiler-summary'].innerHTML.includes('1 passed'),
+			els['profiler-summary'].innerHTML);
+		const note = els['profiler-extra-files'].innerHTML;
+		assert.ok(note.includes('The file set could not be checked'), note);
+		assert.ok(note.includes('card gone mid-walk'), note);
+		assert.strictEqual(els['profiler-summary'].innerHTML.includes('Extra files:'), false);
+	} finally {
+		profilerSetView = origSetView;
+		delete global.document;
+		delete global.t;
+		delete global.pysimCustomFiles;
+		profilerResults = null;
+		profilerResultsHeader = null;
+		profilerResultsLabels = null;
+		profilerRunInfo = null;
+	}
+});
+
+// ---- the ARR label normalisation and the capture-time resolver (v4.5.0 fix)
+
+test('the ARR resolution folds AID and symbolic DF labels', () => {
+	const ref = fcpArrRefFromFci(CREATE_ARR_FCI);
+	const sym = { fid: '6F06', path: 'ADF.USIM/6F06', records: ['8001019000'] };
+	const aid = { fid: '6F06', path: 'A0000000871002/6F06', records: ['8001019000'] };
+	// a card-tree rule path is AID-rooted while the equip cache is symbolic
+	let got = fcpArrRules(ref, [sym], 'A0000000871002/6F07');
+	assert.strictEqual(got.found, true);
+	assert.strictEqual(got.rules.length, 1);
+	// a symbolic rule path with an AID-rooted copy (a snapshot's own form)
+	got = fcpArrRules(ref, [aid], 'ADF.USIM/6F07');
+	assert.strictEqual(got.found, true);
+	assert.strictEqual(got.rules.length, 1);
+	// the full AID (with the PIX) folds too
+	got = fcpArrRules(ref, [sym], 'A0000000871002FF49FF0589/6F07');
+	assert.strictEqual(got.found, true);
+});
+
+test('the live capture resolves an AID-rooted rule against the symbolic cache', async () => {
+	_pysimCardSession = 8;
+	_pysimArrCache = null;
+	_pysimArrResolved = { session: null, byDf: {} };
+	const cache = [{ fid: '6F06', path: 'ADF.USIM/6F06', records: ['8001019000'] }];
+	const calls = mockFetch({
+		'/api/select': () => ({ name: 'EF.IMSI', fid: '6F07', file_type: 'transparent',
+			file_size: 9, record_len: null, num_of_rec: null, exists: true, fci_hex: CREATE_ARR_FCI }),
+		'/api/arr': () => ({ ok: true, arrs: cache }),
+		'/api/read': () => ({ success: true, data: '082905911234567890' }),
+	});
+	const rule = await profilerBuildFileRule('A0000000871002/6F07', { fid: '6F07', name: 'EF.IMSI' },
+		new Set(), new Set(), 'type_size');
+	assert.strictEqual(rule.accessRules.unresolved, undefined, JSON.stringify(rule.accessRules));
+	assert.strictEqual(rule.accessRules.expected.length, 1);
+	assert.ok(!calls.includes('/api/arr/resolve'), 'the symbolic cache resolves without a read');
+	_pysimCardSession = null;
+	_pysimArrCache = null;
+	_pysimArrResolved = { session: null, byDf: {} };
+});
+
+test('the live capture resolves a DF outside the cache on demand', async () => {
+	_pysimCardSession = 7;
+	_pysimArrCache = null;
+	_pysimArrResolved = { session: null, byDf: {} };
+	const resolves = [];
+	global.pysimFetch = async (path, body) => {
+		if (path === '/api/select') return { name: 'EF.SAMPLE', fid: '6F07', file_type: 'transparent',
+			file_size: 9, record_len: null, num_of_rec: null, exists: true, fci_hex: CREATE_ARR_FCI };
+		if (path === '/api/arr') return { ok: false, arrs: [] };
+		if (path === '/api/arr/resolve') {
+			resolves.push(body);
+			return { ok: true, arr: { fid: '6F06', path: 'MF/7F20/6F06', record_len: 5,
+				num_records: 1, records: ['8001019000'] } };
+		}
+		if (path === '/api/read') return { success: true, data: 'AABB' };
+		throw new Error('unexpected fetch: ' + path);
+	};
+	try {
+		const rule = await profilerBuildFileRule('MF/7F20/6F07', { fid: '6F07', name: 'EF.X' },
+			new Set(), new Set(), 'type_size');
+		assert.strictEqual(rule.accessRules.unresolved, undefined, JSON.stringify(rule.accessRules));
+		assert.strictEqual(rule.accessRules.expected.length, 1);
+		assert.deepStrictEqual(resolves, [{ df: 'MF/7F20' }]);
+		// the creation report does not list it as broken
+		const stats = profilerScanStats('card', 'type_size', 'full');
+		profilerCollectRuleStats(stats, rule);
+		assert.deepStrictEqual(stats.arrUnresolved, []);
+		assert.strictEqual(stats.withAccess, 1);
+	} finally {
+		delete global.pysimFetch;
+		_pysimCardSession = null;
+		_pysimArrCache = null;
+		_pysimArrResolved = { session: null, byDf: {} };
+	}
+});
+
+test('an access-rules none capture does not read the card', async () => {
+	// arrMode 'none' stores no block, so the on-demand EF.ARR read must not
+	// happen (v4.5.0): the capture used to resolve the 8B reference first.
+	_pysimCardSession = 11;
+	_pysimArrCache = { session: 11, arrs: [] };
+	_pysimArrResolved = { session: null, byDf: {} };
+	const calls = [];
+	global.pysimFetch = async (path, body) => {
+		calls.push(path);
+		if (path === '/api/select') return { name: 'EF.SAMPLE', fid: '6F07',
+			file_type: 'transparent', file_size: 9, record_len: null,
+			num_of_rec: null, exists: true, fci_hex: CREATE_ARR_FCI };
+		if (path === '/api/arr') return { ok: false, arrs: [] };
+		if (path === '/api/read') return { success: true, data: 'AABB' };
+		throw new Error('unexpected fetch: ' + path);
+	};
+	try {
+		const rule = await profilerBuildFileRule('MF/7F20/6F07',
+			{ fid: '6F07', name: 'EF.X' }, new Set(), new Set(), 'type_size',
+			new Set(), 'none');
+		assert.strictEqual(rule.accessRules, undefined);
+		assert.ok(!calls.includes('/api/arr/resolve'), calls.join(', '));
+	} finally {
+		delete global.pysimFetch;
+		_pysimCardSession = null;
+		_pysimArrCache = null;
+		_pysimArrResolved = { session: null, byDf: {} };
+	}
+});
+
+test('an ARR copy key names the DF and the FID once', () => {
+	// The pre-fix inline key (`segs.pop()` short-circuited by a truthy fid)
+	// kept the FID in the path and appended it again: 'ADF.USIM/6F06/6F06'.
+	assert.strictEqual(profilerArrCopyKey({ fid: '6F06', path: 'ADF.USIM/6F06' }),
+		'ADF.USIM/6F06');
+	assert.strictEqual(profilerArrCopyKey({ fid: '2F06', path: 'MF/2F06' }), 'MF/2F06');
+	assert.strictEqual(profilerArrCopyKey({ fid: '6F06', path: 'A0000000871002/6F06' }),
+		'ADF.USIM/6F06');
+	assert.strictEqual(profilerArrCopyKey({ path: 'MF/7F20/6F06' }), 'MF/7F20/6F06');
+});
+
+test('the ARR resolver memoises and merges one copy per canonical DF', async () => {
+	_pysimCardSession = 9;
+	_pysimArrCache = { session: 9, arrs: [
+		{ fid: '6F06', path: 'ADF.USIM/6F06', records: ['8001019000'] }] };
+	_pysimArrResolved = { session: null, byDf: {} };
+	const calls = [];
+	global.pysimFetch = async (path, body) => {
+		if (path === '/api/arr/resolve') {
+			calls.push(body.df);
+			return { ok: true, arr: { fid: '6F06', path: 'ADF.USIM/6F06',
+				record_len: 5, num_records: 1, records: ['8001019000'] } };
+		}
+		throw new Error('unexpected fetch: ' + path);
+	};
+	try {
+		// the symbolic name matches the cache copy: no second label is added
+		assert.ok(await pysimArrResolve('ADF.USIM'));
+		assert.strictEqual(_pysimArrCache.arrs.length, 1);
+		// the AID is the same DF: the canonical memo answers without a fetch
+		// and the merge still does not add a duplicate
+		assert.ok(await pysimArrResolve('A0000000871002'));
+		assert.strictEqual(_pysimArrCache.arrs.length, 1);
+		assert.deepStrictEqual(calls, ['ADF.USIM']);
+	} finally {
+		delete global.pysimFetch;
+		_pysimCardSession = null;
+		_pysimArrCache = null;
+		_pysimArrResolved = { session: null, byDf: {} };
+	}
+});
+
+test('a malformed checked-side SFI is unverifiable, never a pass', async () => {
+	const src = fci => ({
+		select: async () => ({ exists: true, file_type: 'transparent', file_size: 9,
+			record_len: null, num_of_rec: null, fci_hex: fci }),
+		read: async () => ({ success: false }),
+		arrs: () => [],
+	});
+	const base = { type: 'file', path: 'MF/2FE2', name: 'EF.ICCID',
+		fileType: 'transparent', fileSize: 9, recordLen: null, numRecords: null,
+		fciMode: 'type_size_sfi' };
+	// null ("not supported") vs a malformed 88: unverifiable
+	let res = await profilerRunRule({ ...base, sfi: null }, src('6203880139'));
+	assert.strictEqual(res.status, 'error');
+	assert.strictEqual(res.checks.find(x => x.label === 'sfi').unverifiable, true);
+	// a value vs a malformed 88 is unverifiable too
+	res = await profilerRunRule({ ...base, sfi: '07' }, src('6203880139'));
+	assert.strictEqual(res.status, 'error');
+	let c = res.checks.find(x => x.label === 'sfi');
+	assert.strictEqual(c.unverifiable, true);
+	// the check keeps the expectation, the source and the actual cause
+	assert.strictEqual(c.expected, '07');
+	assert.strictEqual(c.source, 'unknown');
+	assert.strictEqual(c.detail, 'malformed');
+	assert.strictEqual(c.raw, '39');
+	// a length > 1 is unknown as well
+	res = await profilerRunRule({ ...base, sfi: null }, src('620488020038'));
+	assert.strictEqual(res.status, 'error');
+	c = res.checks.find(x => x.label === 'sfi');
+	assert.strictEqual(c.detail, 'length');
+	assert.strictEqual(c.raw, '0038');
+});
+
+test('an unverifiable SFI names the actual cause and the raw value', () => {
+	global.t = s => s;
+	try {
+		assert.match(profilerSfiUnknownText({ detail: 'malformed', raw: '39' }),
+			/malformed.*88 39/);
+		assert.match(profilerSfiUnknownText({ detail: 'range', raw: 'F8' }),
+			/out of range.*88 F8/);
+		assert.match(profilerSfiUnknownText({ detail: 'length', raw: '0038' }),
+			/length over 1 byte.*88 0038/);
+		assert.match(profilerSfiUnknownText({ detail: 'not-fcp', body: '0000' }),
+			/not an FCP template.*0x0000/);
+		assert.match(profilerSfiUnknownText({ detail: 'fid-range', raw: '2FE2' }),
+			/low 5 bits.*FID 2FE2/);
+		assert.match(profilerSfiUnknownText({ detail: 'no-fid' }),
+			/neither an SFI nor a FID/);
+	} finally {
+		delete global.t;
+	}
+});
+
+test('the report names the cause and the source of an unverifiable SFI', () => {
+	global.t = s => s;
+	global.pysimCustomFiles = [];
+	try {
+		const html = profilerRenderReport([{
+			path: 'MF/2FE2', status: 'error',
+			checks: [{ label: 'sfi', expected: '07', actual: null, ok: false,
+				unverifiable: true, source: 'unknown', detail: 'malformed',
+				raw: '39' }],
+		}], null);
+		assert.ok(html.includes('malformed'), html);
+		assert.ok(html.includes('88 39'), html);
+		assert.ok(html.includes('expected'), html);
+		assert.ok(html.includes('source: unknown'), html);
+	} finally {
+		delete global.t;
+		delete global.pysimCustomFiles;
+	}
+});
+
+test('an unknown captured SFI is stored as undefined', () => {
+	const base = { path: 'MF/2FE2', name: 'EF.ICCID', fileType: 'transparent',
+		fileSize: 9, recordLen: null, numRecords: null, content: null };
+	let rule = profilerBuildFileRuleFromSnapshot(
+		{ ...base, fciHex: '6203880139' }, new Set(), new Set(), 'type_size', new Set(), [], 'full');
+	assert.strictEqual(rule.sfi, undefined);
+	// the TS 51 011 form (stored on a new snapshot) is "not supported"
+	rule = profilerBuildFileRuleFromSnapshot(
+		{ ...base, path: 'MF/7F20/6F3A', fciHex: '0000000164', fciForm: 'gsm' },
+		new Set(), new Set(), 'type_size', new Set(), [], 'full');
+	assert.strictEqual(rule.sfi, null);
+	// a valid explicit '88 00' is "not supported" too
+	rule = profilerBuildFileRuleFromSnapshot(
+		{ ...base, fciHex: '62138202382183026F468A01058B032F06068800' },
+		new Set(), new Set(), 'type_size', new Set(), [], 'full');
+	assert.strictEqual(rule.sfi, null);
+});
+
+test('the creation report lists and counts an unknown SFI', () => {
+	global.t = s => s;
+	try {
+		const stats = profilerScanStats('card', 'type_size_sfi', 'full');
+		profilerCollectRuleStats(stats, { path: 'MF/2FE2',
+			fciHex: '6203880139', sfi: undefined });
+		assert.deepStrictEqual(stats.sfiUnknown,
+			[{ path: 'MF/2FE2', value: '39', reason: 'malformed' }]);
+		assert.ok(profilerCreateSummaryHtml(stats).includes('SFI could not be determined'));
+		const html = profilerCreateListsHtml(stats);
+		assert.ok(html.includes('SFI could not be determined'), html);
+		assert.ok(html.includes('MF/2FE2'), html);
+		assert.ok(html.includes('88 39'), html);
+		assert.ok(!html.includes('No problems found'), 'not a clean report: ' + html);
+		// a determined SFI (value or not-supported) is not listed
+		const okStats = profilerScanStats('card', 'type_size_sfi', 'full');
+		profilerCollectRuleStats(okStats, { path: 'MF/6F07',
+			fciHex: '62138202382183026F078A01058B032F0606880138', sfi: '07' });
+		profilerCollectRuleStats(okStats, { path: 'MF/6F46',
+			fciHex: '62138202382183026F468A01058B032F06068800', sfi: null });
+		assert.strictEqual(okStats.sfiUnknown.length, 0);
+	} finally {
+		delete global.t;
+	}
+});
+
+test('a scan whose FCI mode does not check the SFI lists no unknown SFI', () => {
+	// The default type_size scan of a proprietary card used to list every
+	// file in "SFI could not be determined" although the profile never checks
+	// the SFI, and the clean line was suppressed (v4.5.0).
+	global.t = s => s;
+	try {
+		const stats = profilerScanStats('card', 'type_size', 'full');
+		profilerCollectRuleStats(stats, { path: 'MF/2FE2',
+			fciHex: '6203880139', sfi: undefined });
+		assert.deepStrictEqual(stats.sfiUnknown, []);
+		const html = profilerCreateListsHtml(Object.assign({}, stats,
+			{ services: { tables: 1, missing: [], unchecked: [] } }));
+		assert.ok(!html.includes('SFI could not be determined'), html);
+		assert.ok(html.includes('No problems found'), html);
+		// the SFI-checking mode still reports it
+		const sfiStats = profilerScanStats('card', 'type_size_sfi', 'full');
+		profilerCollectRuleStats(sfiStats, { path: 'MF/2FE2',
+			fciHex: '6203880139', sfi: undefined });
+		assert.strictEqual(sfiStats.sfiUnknown.length, 1);
+	} finally {
+		delete global.t;
+	}
+});
+
+test('the creation report shows a services-check exception', () => {
+	global.t = s => s;
+	try {
+		const html = profilerCreateListsHtml({ services: {
+			tables: 0, missing: [], unchecked: [], error: 'boom' } });
+		assert.ok(html.includes('The services check failed'), html);
+		assert.ok(html.includes('boom'), html);
+		assert.ok(!html.includes('services check was skipped'), html);
+		assert.ok(!html.includes('No problems found'),
+			'a services error must not read as clean: ' + html);
+	} finally {
+		delete global.t;
+	}
+});
+
+test('the SFI input rejects non-hex characters with a hint', () => {
+	global.t = s => s;
+	const input = { value: '0G' };
+	const msg = { textContent: '' };
+	global.document = { getElementById: id => (id === 'profiler-sfi-msg-0' ? msg : null) };
+	global.profilerDraft = { rules: [{ type: 'file', path: 'MF/2FE2' }] };
+	_profilerSfiMsg = {};
+	try {
+		profilerUpdateRuleSfi(0, '0G', input);
+		// the non-hex character is stripped and the partial digit stays
+		// typeable, but a 1-digit value is not stored
+		assert.strictEqual(input.value, '0');
+		assert.strictEqual(global.profilerDraft.rules[0].sfi, undefined);
+		assert.strictEqual(msg.textContent, 'Only hex digits 0-9 and A-F are allowed');
+		// a later valid value is normalised and clears the hint
+		input.value = '1e';
+		profilerUpdateRuleSfi(0, '1e', input);
+		assert.strictEqual(input.value, '1E');
+		assert.strictEqual(global.profilerDraft.rules[0].sfi, '1E');
+		assert.strictEqual(msg.textContent, '');
+		assert.ok(!('0' in _profilerSfiMsg));
+		// an explicit clear is "not supported"
+		profilerUpdateRuleSfi(0, '', input);
+		assert.strictEqual(global.profilerDraft.rules[0].sfi, null);
+	} finally {
+		delete global.t;
+		delete global.document;
+		delete global.profilerDraft;
+		_profilerSfiMsg = {};
+	}
+});
+
+test('the SFI input refuses a code outside 1..30 without rewriting the draft', () => {
+	global.t = s => s;
+	const msg = { textContent: '' };
+	global.document = { getElementById: () => msg };
+	global.profilerDraft = { rules: [{ type: 'file', path: 'MF/2FE2', sfi: '07' }] };
+	_profilerSfiMsg = {};
+	try {
+		for (const bad of ['00', '1F', '38', 'AB', 'a0']) {
+			const input = { value: bad };
+			profilerUpdateRuleSfi(0, bad, input);
+			// a refused code is not "not supported": the draft keeps its value
+			// and the field snaps back to it
+			assert.strictEqual(global.profilerDraft.rules[0].sfi, '07', bad);
+			assert.strictEqual(input.value, '07', bad);
+			assert.strictEqual(msg.textContent, 'The SFI must be 01..1E (1..30)', bad);
+			assert.strictEqual(_profilerSfiMsg[0], 'The SFI must be 01..1E (1..30)', bad);
+		}
+		// a partial digit is not stored and does not leave a hint behind
+		let input = { value: '1' };
+		profilerUpdateRuleSfi(0, '1', input);
+		assert.strictEqual(global.profilerDraft.rules[0].sfi, '07');
+		assert.strictEqual(input.value, '1');
+		assert.strictEqual(msg.textContent, '');
+		assert.ok(!('0' in _profilerSfiMsg));
+		// the range ends are accepted
+		for (const good of ['01', '1e']) {
+			input = { value: good };
+			profilerUpdateRuleSfi(0, good, input);
+			assert.strictEqual(global.profilerDraft.rules[0].sfi, good.toUpperCase(), good);
+			assert.strictEqual(input.value, good.toUpperCase(), good);
+			assert.strictEqual(msg.textContent, '', good);
+		}
+		// an explicit clear is the "not supported" state
+		profilerUpdateRuleSfi(0, '', input);
+		assert.strictEqual(global.profilerDraft.rules[0].sfi, null);
+	} finally {
+		delete global.t;
+		delete global.document;
+		delete global.profilerDraft;
+		_profilerSfiMsg = {};
+	}
+});
+
+test('a rejected SFI hint survives the editor re-render', () => {
+	// the transient map feeds the per-rule span, which the onchange re-render
+	// rebuilds (a plain #profiler-sfi-msg write would be wiped)
+	assert.match(html, /id="profiler-sfi-msg-' \+ i \+ '"[^\n]*_profilerSfiMsg\[i\]/);
+});
+
+test('the SFI hint is stored untranslated and translated at render', () => {
+	// The hint must follow a language switch: store the key, translate at
+	// render (v4.5.0).
+	global.t = s => 'RU ' + s;
+	const msg = { textContent: '' };
+	const input = { value: '0G' };
+	global.document = { getElementById: () => msg };
+	global.profilerDraft = { rules: [{ type: 'file', path: 'MF/2FE2' }] };
+	_profilerSfiMsg = {};
+	try {
+		profilerUpdateRuleSfi(0, '0G', input);
+		assert.strictEqual(_profilerSfiMsg[0], 'Only hex digits 0-9 and A-F are allowed');
+		assert.strictEqual(msg.textContent, 'RU Only hex digits 0-9 and A-F are allowed');
+	} finally {
+		delete global.t;
+		delete global.document;
+		delete global.profilerDraft;
+		_profilerSfiMsg = {};
+	}
+	assert.match(html, /t\(_profilerSfiMsg\[i\]\)/,
+		'the rule editor translates the stored key');
+});
+
+test('the SFI hint is dropped on a rule delete and an FCI-mode switch', () => {
+	global.t = s => s;
+	global.profilerRenderEditor = () => {};
+	global.profilerDraft = { rules: [
+		{ type: 'file', path: 'A', fciMode: 'type_size_sfi' },
+		{ type: 'file', path: 'B', fciMode: 'type_size_sfi' },
+	] };
+	_profilerSfiMsg = {
+		0: 'Only hex digits 0-9 and A-F are allowed',
+		1: 'The SFI must be 01..1E (1..30)',
+	};
+	_profilerRuleSel = new Set();
+	try {
+		// a delete shifts the indices: a stale hint would land on the wrong rule
+		profilerDeleteRule(0);
+		assert.deepStrictEqual(_profilerSfiMsg, {});
+		_profilerSfiMsg = { 0: 'The SFI must be 01..1E (1..30)' };
+		// the hint belongs to the mode's input, so a mode switch drops it
+		profilerUpdateRuleFciMode(0, 'exact');
+		assert.strictEqual(global.profilerDraft.rules[0].fciMode, 'exact');
+		assert.deepStrictEqual(_profilerSfiMsg, {});
+	} finally {
+		delete global.profilerRenderEditor;
+		delete global.profilerDraft;
+		delete global.t;
+		_profilerSfiMsg = {};
+		_profilerRuleSel = new Set();
 	}
 });
 
@@ -2504,7 +3958,7 @@ test('profilerScanSnapshot walks snapshot files with progress', async () => {
 		{ path: 'MF/2FE2', name: 'EF.ICCID', fileType: 'transparent', content: { kind: 'transparent', data: '9807' } },
 	] };
 	const progress = [];
-	const rules = await profilerScanSnapshot(snapshot, new Set(), new Set(), 'type_size', new Set(), (d, tt, p) => progress.push([d, tt, p]));
+	const rules = (await profilerScanSnapshot(snapshot, new Set(), new Set(), 'type_size', new Set(), (d, tt, p) => progress.push([d, tt, p]))).rules;
 	assert.strictEqual(rules.length, 2);
 	assert.deepStrictEqual(rules.map(r => r.path), ['MF/6F07', 'MF/2FE2']);
 	assert.deepStrictEqual(progress, [[0, 2, ''], [1, 2, 'MF/6F07'], [2, 2, 'MF/2FE2']]);

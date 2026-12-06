@@ -1218,6 +1218,7 @@
 				<button onclick="profilerAddRule()" class="px-2.5 py-1 text-sm rounded bg-blue-600 text-white hover:bg-blue-700" data-l10n="Add rule">Add rule</button>
 				<button onclick="profilerSaveProfile()" class="px-2.5 py-1 text-sm rounded bg-emerald-600 text-white hover:bg-emerald-700" data-l10n="Save">Save</button>
 			</div>
+			<div id="profiler-bulk" class="mb-2"></div>
 			<div id="profiler-rules"></div>
 		</div>
 		<div id="profiler-results" class="hidden">
@@ -1232,6 +1233,7 @@
 			<div id="profiler-progress" class="mb-2 text-base font-mono text-gray-600 dark:text-slate-400"></div>
 			<div id="profiler-summary" class="mb-2 text-sm"></div>
 			<div id="profiler-report"></div>
+			<div id="profiler-extra-files"></div>
 		</div>
 		<div id="profiler-snapshot" class="hidden">
 			<div class="flex flex-wrap gap-2 items-center mb-3">
@@ -1931,8 +1933,15 @@
 				<select id="profiler-scan-fci-mode" class="w-full border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800 mb-3">
 					<option value="type" data-l10n="Filetype only (FCP)">Filetype only (FCP)</option>
 					<option value="type_size" selected data-l10n="Filetype + size (FCP)">Filetype + size (FCP)</option>
+					<option value="type_size_sfi" data-l10n="Filetype + size + SFI (FCP)">Filetype + size + SFI (FCP)</option>
 					<option value="exact" data-l10n="Exact FCI">Exact FCI</option>
 					<option value="custom" data-l10n="Custom (per data object)">Custom (per data object)</option>
+				</select>
+				<label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="Access rules to capture">Access rules to capture</label>
+				<select id="profiler-scan-arr-mode" class="w-full border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800 mb-3">
+					<option value="full" selected data-l10n="All decoded rules (exact)">All decoded rules (exact)</option>
+					<option value="rw" data-l10n="Read/write only (contains)">Read/write only (contains)</option>
+					<option value="none" data-l10n="None">None</option>
 				</select>
 			</div>
 			<div id="profiler-scan-progress" class="text-xs text-gray-500 dark:text-slate-400 mb-2 hidden"></div>
@@ -1940,6 +1949,20 @@
 			<div class="flex gap-2 justify-end">
 				<button id="profiler-scan-cancel-btn" onclick="profilerScanCancel()" class="px-3 py-1.5 text-xs rounded border border-gray-300 dark:border-slate-600 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed" data-l10n="Cancel">Cancel</button>
 				<button id="profiler-scan-btn" onclick="profilerScanStart()" class="px-4 py-1.5 text-xs rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed" data-l10n="Scan">Scan</button>
+			</div>
+		</div>
+	</div>
+
+	<div id="profiler-create-modal" class="fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden">
+		<div class="bg-white dark:bg-slate-800 rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[85vh] overflow-auto">
+			<h3 id="profiler-create-title" class="text-lg font-semibold mb-1 text-gray-800 dark:text-slate-200" data-l10n="Profile creation report">Profile creation report</h3>
+			<div id="profiler-create-source" class="text-xs text-gray-500 dark:text-slate-400 mb-3"></div>
+			<div class="text-xs text-gray-500 dark:text-slate-400 mb-3" data-l10n="The report lists what the scan could and could not verify. A broken access reference means the FCP's 8B security attribute could not be resolved, so the file's access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.">The report lists what the scan could and could not verify. A broken access reference means the FCP's 8B security attribute could not be resolved, so the file's access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.</div>
+			<div id="profiler-create-summary" class="mb-3"></div>
+			<div id="profiler-create-lists"></div>
+			<div class="flex gap-2 justify-end mt-4">
+				<button onclick="profilerCreateDiscard()" class="px-3 py-1.5 text-xs rounded bg-red-600 text-white hover:bg-red-700" data-l10n="Discard">Discard</button>
+				<button onclick="profilerCreateOpenEditor()" class="px-4 py-1.5 text-xs rounded bg-blue-600 text-white hover:bg-blue-700" data-l10n="Open the editor">Open the editor</button>
 			</div>
 		</div>
 	</div>
@@ -2035,7 +2058,7 @@
 // ===== Version =====
 // Single source of truth for the PWA version: shown in the header and used
 // by the server version check in pysimConnect().
-const SIMPLE_VERSION = '4.4.1';
+const SIMPLE_VERSION = '4.5.0';
 document.getElementById('app-version').textContent = 'v' + SIMPLE_VERSION;
 
 // ===== view history (the browser Back/Forward buttons) =====
@@ -17612,6 +17635,55 @@ function pysimFsInfoHtml(sel, name, opts) {
 // a card-session change drops this copy.
 let _pysimArrCache = null;
 
+// On-demand EF.ARR resolution (v4.5.0): the equip-time cache (pysimArrEnsure)
+// holds the MF, DF.TELECOM/DF.GSM and ADF.USIM copies only, so a file under
+// another DF/ADF (ADF.ISIM, a vendor DF) cannot resolve there.  The server
+// selects that DF and reads its 6F06/2F06; the copy is re-labelled with the
+// caller's DF form so fcpArrRules' chain lookup matches it, merged into the
+// session cache and memoized per card session - a miss too, so one request per
+// DF per session at most.  `df` is the rule path's own segment form: a
+// symbolic standard name (the server's model resolves it), an AID, or a
+// FID path ('MF/7F20' - the form the model's raw chain walks).
+let _pysimArrResolved = { session: null, byDf: {} };
+
+// The canonical DF/FID identity of an EF.ARR copy, used by the resolver's
+// merge dedupe: `path` ends with the FID label, so the parent segments plus
+// `fid` name the copy once (a truthy `fid` used to leave the FID in the path
+// and append it again: 'ADF.USIM/6F06/6F06', v4.5.0).
+function profilerArrCopyKey(a) {
+	const segs = String(a.path || '').toUpperCase().split('/').filter(Boolean);
+	const fid = String(a.fid || segs[segs.length - 1] || '').toUpperCase();
+	return profilerCanonPath(segs.slice(0, -1).join('/')) + '/' + fid;
+}
+
+async function pysimArrResolve(df) {
+	const key = String(df || '').toUpperCase();
+	if (!key) return null;
+	if (_pysimArrResolved.session !== _pysimCardSession)
+		_pysimArrResolved = { session: _pysimCardSession, byDf: {} };
+	// Memoize by the canonical DF label: 'ADF.USIM' and the USIM AID are the
+	// same copy, so two request forms must not cache (or merge) it twice.
+	const canon = profilerCanonPath(key) || key;
+	if (Object.prototype.hasOwnProperty.call(_pysimArrResolved.byDf, canon))
+		return _pysimArrResolved.byDf[canon];
+	let copy = null;
+	try {
+		const data = await pysimFetch('/api/arr/resolve', { df: df });
+		if (data && data.ok && data.arr) {
+			copy = Object.assign({}, data.arr, {
+				path: (key === 'MF' ? 'MF' : key) + '/'
+					+ String(data.arr.fid || '6F06').toUpperCase(),
+			});
+			const arrs = await pysimArrEnsure();
+			const copyKey = profilerArrCopyKey(copy);
+			if (!arrs.some(a => profilerArrCopyKey(a) === copyKey))
+				arrs.push(copy);
+		}
+	} catch (e) { copy = null; }
+	_pysimArrResolved.byDf[canon] = copy;
+	return copy;
+}
+
 async function pysimArrEnsure() {
 	if (_pysimArrCache && _pysimArrCache.session === _pysimCardSession) return _pysimArrCache.arrs;
 	try {
@@ -21498,7 +21570,11 @@ let profiles = [];
 let profilerView = 'list';
 let profilerEditId = null;
 let profilerDraft = null;
+let _profilerRuleSel = new Set();   // the editor's bulk selection (rule indices)
+let _profilerBulkMsg = '';          // the last bulk action's changed/skipped line
+let _profilerSfiMsg = {};           // per-rule transient SFI hint KEY (translated at render)
 let profilerResults = null;
+let profilerRunInfo = null;      // the extra-file report of the last profile check
 let profilerResultsLabels = null;
 let profilerResultsHeader = null;
 let profilerMismatchOnly = false;
@@ -21656,7 +21732,14 @@ function profilerValidateProfile(obj) {
 		if (!r || typeof r !== 'object') return 'Invalid rule';
 		if (r.type !== 'file') return 'Unsupported rule type: ' + r.type;
 		if (!r.path) return 'Rule missing path';
-		if (r.fciMode && !['type', 'type_size', 'exact', 'custom'].includes(r.fciMode)) return 'Invalid FCP/FCI mode: ' + r.fciMode;
+		if (r.fciMode && !['type', 'type_size', 'type_size_sfi', 'exact', 'custom'].includes(r.fciMode)) return 'Invalid FCP/FCI mode: ' + r.fciMode;
+		// the effective SFI (v4.5.0): undefined = not checked, null = not
+		// supported, 'XX' = the value; the code is 1..30 (hex 01..1E,
+		// TS 102 221 §8.3), never 00/1F..FF
+		if (r.sfi !== undefined && r.sfi !== null &&
+		    !(typeof r.sfi === 'string' && /^[0-9A-F]{2}$/.test(r.sfi) &&
+		      parseInt(r.sfi, 16) >= 1 && parseInt(r.sfi, 16) <= 30))
+			return 'Invalid SFI: ' + r.path;
 		if (r.fciDos !== undefined && r.fciDos !== null) {
 			if (!Array.isArray(r.fciDos)) return 'Invalid FCI data objects: ' + r.path;
 			for (const d of r.fciDos) {
@@ -21674,6 +21757,10 @@ function profilerValidateProfile(obj) {
 			if (typeof ar !== 'object' || !Array.isArray(ar.expected) ||
 			    ar.expected.some(x => typeof x !== 'string')) return 'Invalid access rules: ' + r.path;
 			if (ar.mode !== undefined && !['exact', 'contains'].includes(ar.mode)) return 'Invalid access rules mode: ' + r.path;
+			// an unresolved capture (v4.5.0) is kept as it is
+			if (ar.unresolved !== undefined && typeof ar.unresolved !== 'boolean') return 'Invalid access rules: ' + r.path;
+			if (ar.ref !== undefined && typeof ar.ref !== 'string') return 'Invalid access rules: ' + r.path;
+			if (ar.reason !== undefined && typeof ar.reason !== 'string') return 'Invalid access rules: ' + r.path;
 		}
 	}
 	return null;
@@ -21873,6 +21960,7 @@ async function profilerScanStart() {
 		if (cb.checked) maskFids.add(cb.getAttribute('data-mask-fid').toUpperCase());
 	});
 	const fciMode = document.getElementById('profiler-scan-fci-mode').value;
+	const arrMode = (document.getElementById('profiler-scan-arr-mode') || {}).value || 'full';
 	const btn = document.getElementById('profiler-scan-btn');
 	const cancelBtn = document.getElementById('profiler-scan-cancel-btn');
 	const nameEl = document.getElementById('profiler-scan-name');
@@ -21890,16 +21978,16 @@ async function profilerScanStart() {
 			progEl.textContent = done + ' / ' + total + ' ' + t('files') + (path ? ' — ' + path : '');
 		};
 		if (_scanTarget === 'profile-snapshot' && _scanSnapshot) {
-			const rules = await profilerScanSnapshot(_scanSnapshot, ignoreFids, ignoreNames, fciMode, maskFids, onProgress);
-			const profile = { id: profilerNewId(), name: name, created: new Date().toISOString(), rules: rules };
-			profiles.push(profile);
-			profilerSave();
+			const scan = await profilerScanSnapshot(_scanSnapshot, ignoreFids, ignoreNames, fciMode, maskFids, onProgress, arrMode);
+			const profile = { id: profilerNewId(), name: name, created: new Date().toISOString(), rules: scan.rules };
 			profilerScanCancel();
-			profilerEdit(profiles.length - 1);
+			await profilerCreateOpen(profile, scan.stats, 'snapshot',
+				(_scanSnapshot && _scanSnapshot.name) || '', _scanSnapshot);
 		} else if (_scanTarget === 'snapshot') {
 			const timing = profilerTimingAccumulator();
 			const scanStart = performance.now();
-			const files = await profilerScanCard(new Set(), new Set(), 'exact', onProgress, new Set(), 'snapshot', timing);
+			const scan = await profilerScanCard(new Set(), new Set(), 'exact', onProgress, new Set(), 'snapshot', timing);
+			const files = scan.rules;
 			const stats = timing.stats();
 			stats.total_ms = Math.round(performance.now() - scanStart);
 			const snapshot = { id: profilerNewId(), name: name, created: new Date().toISOString(), iccid: profilerSnapshotIccid(files), files: files, timing: stats };
@@ -21911,12 +21999,10 @@ async function profilerScanStart() {
 			if (profilerView !== 'list') profilerSetView('list');
 			filesSwitchSubtab('snapshots');
 		} else {
-			const rules = await profilerScanCard(ignoreFids, ignoreNames, fciMode, onProgress, maskFids);
-			const profile = { id: profilerNewId(), name: name, created: new Date().toISOString(), rules: rules };
-			profiles.push(profile);
-			profilerSave();
+			const scan = await profilerScanCard(ignoreFids, ignoreNames, fciMode, onProgress, maskFids, undefined, undefined, arrMode);
+			const profile = { id: profilerNewId(), name: name, created: new Date().toISOString(), rules: scan.rules };
 			profilerScanCancel();
-			profilerEdit(profiles.length - 1);
+			await profilerCreateOpen(profile, scan.stats, 'card', _pysimCardIccid || '', null);
 		}
 	} catch (e) {
 		errEl.textContent = e.message;
@@ -21933,26 +22019,118 @@ async function profilerScanStart() {
 	}
 }
 
+// ---- the profile-creation stats (v4.5.0 round 2) -------------------------
+// Canonical path for the services check: an ADF root's AID folds onto the
+// symbolic name the standard file list uses (EF_ADF_RIDS), so a rule created
+// from a card tree (AID-rooted) and the declared service paths compare.
+function profilerCanonPath(path) {
+	const segs = String(path || '').toUpperCase().split('/').filter(s => s);
+	if (segs.length && /^[0-9A-F]{6,}$/.test(segs[0])) {
+		for (const [rid, name] of EF_ADF_RIDS) {
+			if (segs[0].startsWith(rid)) { segs[0] = name; break; }
+		}
+	}
+	return segs.join('/');
+}
+
+// The present-path set of a scan: the visited nodes plus every created rule's
+// path, each with all its ancestors (a captured file proves its DFs exist).
+// Shared by the card and the snapshot paths; the services check compares it
+// against the declared service files.
+function profilerPresentPaths(visited, rules) {
+	const seen = new Set();
+	const add = path => {
+		const canon = profilerCanonPath(path);
+		if (!canon) return;
+		const segs = canon.split('/');
+		for (let i = segs.length; i >= 1; i--) seen.add(segs.slice(0, i).join('/'));
+	};
+	for (const path of (visited || [])) add(path);
+	for (const r of (rules || [])) add(r.path);
+	return Array.from(seen);
+}
+
+// One created rule's contribution to the creation stats: contents, access
+// rules (resolved exact/contains vs unresolved), and whether the FCI carries
+// an 8B reference at all.
+function profilerCollectRuleStats(stats, rule) {
+	if (!stats || !rule) return;
+	if (rule.content) stats.withContents += 1;
+	const ar = rule.accessRules;
+	if (ar && ar.unresolved) {
+		stats.arrUnresolved.push({ path: rule.path, ref: ar.ref || '',
+			reason: ar.reason || '' });
+	} else if (ar && (ar.expected || []).length) {
+		stats.withAccess += 1;
+		if (ar.mode === 'contains') stats.accessContains += 1;
+		else stats.accessExact += 1;
+	}
+	if (profilerArrRefRaw(rule.fciHex) === null) stats.noArrRef += 1;
+	// An unknown effective SFI is stored as undefined (not checked) - correct,
+	// but the report must still say the file gets no SFI assertion (v4.5.0).
+	// Only a scan whose FCI mode checks the SFI has something to report: a
+	// default type_size scan of a proprietary card must not list every file
+	// as "SFI could not be determined" (the profile never checks it).
+	if (stats.fciMode === 'type_size_sfi') {
+		const sfiUnknown = profilerSfiUnknownInfo(rule);
+		if (sfiUnknown) stats.sfiUnknown.push(sfiUnknown);
+	}
+}
+
+// The collection report entry for a captured SFI that could not be determined:
+// {path, value (the raw '88' or the body form), reason}.  Only a captured
+// unknown reaches here (a rule with sfi undefined from an old profile is not
+// in a fresh scan's stats).
+function profilerSfiUnknownInfo(rule) {
+	if (!rule || rule.sfi !== undefined) return null;
+	const sfi = fcpSfiEffective(rule.fciHex || null, rule.path);
+	if (sfi.source !== 'unknown') return null;
+	return { path: rule.path, value: sfi.raw || sfi.body || '',
+		reason: sfi.detail || 'no-fid' };
+}
+
+// The stats object a scan fills; `sourceKind` is 'card' or 'snapshot'.
+function profilerScanStats(sourceKind, fciMode, arrMode) {
+	return {
+		sourceKind: sourceKind || 'card',
+		fciMode: fciMode || 'type_size',
+		arrMode: arrMode || 'full',
+		visited: 0, created: 0, absent: 0,
+		withContents: 0, withAccess: 0, accessExact: 0, accessContains: 0,
+		noArrRef: 0,
+		arrUnresolved: [],
+		sfiUnknown: [],
+		unreadable: [],
+		presentPaths: [],
+		services: null,
+	};
+}
+
 // Recursively walk the card filesystem and build rules for files that exist.
 // Phase 1 discovers every file (tree calls only) to know the total; phase 2
 // builds a rule per file, reporting progress via the optional onProgress
 // callback as onProgress(done, total, path).
-async function profilerScanCard(ignoreFids, ignoreNames, fciMode, onProgress, maskFids, mode, timing) {
-	const rules = [];
+// The card's file list by metadata walk: the /api/tree recursion (each
+// directory is SELECTed by the tree call) plus the custom-file sweep.
+// Returns the file entries ({path, child}) and the visited directory paths;
+// no file contents are read.  Shared by the profile scan (rule building) and
+// the extra-file check of a profile verification (v4.5.0 round 3).
+async function profilerWalkTree() {
 	const files = [];
+	const visitedDirs = [];
 	const seen = new Set();
 
 	// dir: { name, fid, parentSel (legacy), parentPath (full path of this dir),
 	//        pathPrefix (rule-path segs for its children) }
 	async function walkDir(dir) {
+		visitedDirs.push((dir.parentPath || []).join('/'));
 		let body = { name: dir.name, fid: dir.fid };
 		const parentPath = (dir.parentPath || []).slice(0, -1);
 		if (parentPath.length) body.parent_path = parentPath;
 		if (dir.parentSel) body.parent_sel = dir.parentSel;
-		let data;
-		try {
-			data = await pysimFetch('/api/tree', body);
-		} catch (e) { return; }
+		// A walk failure must not silently under-report the file set: the
+		// extra-file report (and the scan) surface it as a note (v4.5.0).
+		const data = await pysimFetch('/api/tree', body);
 		if (!data || data.exists === false) return;
 		for (const c of (data.children || [])) {
 			// parent selector for c, mirroring getParentSel()
@@ -21990,23 +22168,61 @@ async function profilerScanCard(ignoreFids, ignoreNames, fciMode, onProgress, ma
 		seen.add(path);
 		files.push({ path: path, child: { fid: cf.fid, name: cf.name } });
 	}
+	return { files: files, visited: visitedDirs };
+}
+
+
+// The present-file set of the card for the extra-file report: the metadata
+// walk plus one SELECT per candidate (existence only - no contents read).
+// A transport / card-gone failure throws (the caller reports a note).
+async function profilerWalkFileSet(onProgress) {
+	const walked = await profilerWalkTree();
+	const files = walked.files;
+	const total = files.length;
+	const present = [];
+	if (onProgress) onProgress(0, total);
+	for (let i = 0; i < files.length; i++) {
+		if (onProgress) onProgress(i + 1, total);
+		const sel = await pysimFetch('/api/select', { path: files[i].path });
+		if (sel && sel.error && sel.success === false && sel.connected === false)
+			throw new Error(sel.error);          // the card went away mid-walk
+		if (sel && sel.exists === true)
+			present.push({ path: files[i].path,
+				name: (files[i].child && files[i].child.name) || sel.name || null });
+	}
+	return present;
+}
+
+
+async function profilerScanCard(ignoreFids, ignoreNames, fciMode, onProgress, maskFids, mode, timing, arrMode) {
+	const rules = [];
+	const stats = profilerScanStats(mode === 'snapshot' ? 'snapshot' : 'card', fciMode, arrMode);
+	const walked = await profilerWalkTree();
+	const files = walked.files;
+	const visitedDirs = walked.visited;
 
 	const total = files.length;
+	stats.visited = total;
 	if (onProgress) onProgress(0, total, '');
 	for (let i = 0; i < files.length; i++) {
 		const entry = files[i];
 		if (onProgress) onProgress(i + 1, total, entry.path);
 		const rule = mode === 'snapshot'
 			? await profilerBuildSnapshotFile(entry.path, entry.child, timing)
-			: await profilerBuildFileRule(entry.path, entry.child, ignoreFids, ignoreNames, fciMode, maskFids);
-		if (rule) rules.push(rule);
+			: await profilerBuildFileRule(entry.path, entry.child, ignoreFids, ignoreNames, fciMode, maskFids, arrMode, stats);
+		if (!rule) { stats.absent += 1; continue; }
+		rules.push(rule);
+		stats.created += 1;
+		profilerCollectRuleStats(stats, rule);
 	}
-	return rules;
+	stats.presentPaths = profilerPresentPaths(visitedDirs, rules);
+	return { rules: rules, stats: stats };
 }
+
 
 let _scanSnapshot = null;
 
-function profilerBuildFileRuleFromSnapshot(f, ignoreFids, ignoreNames, fciMode, maskFids, arrs) {
+function profilerBuildFileRuleFromSnapshot(f, ignoreFids, ignoreNames, fciMode, maskFids, arrs, arrMode) {
 	const isRecord = profilerContentKindForFileType(f.fileType) === 'record';
 	const rule = {
 		type: 'file',
@@ -22018,6 +22234,8 @@ function profilerBuildFileRuleFromSnapshot(f, ignoreFids, ignoreNames, fciMode, 
 		numRecords: (f.numRecords === null || f.numRecords === undefined) ? null : f.numRecords,
 		fciMode: fciMode || 'type_size',
 		fciHex: f.fciHex || null,
+		// the effective SFI (v4.5.0); an unknown SFI is stored as undefined
+		sfi: profilerSfiRuleValue(fcpSfiEffective(f.fciHex || null, f.path, f.fciForm)),
 		content: null,
 	};
 	// Custom FCI (v3.25.8): seed the per-data-object expectations from the
@@ -22026,12 +22244,10 @@ function profilerBuildFileRuleFromSnapshot(f, ignoreFids, ignoreNames, fciMode, 
 		const dos = fcpDosFromFci(rule.fciHex);
 		if (dos.length) rule.fciDos = dos;
 	}
-	// Access rules from the snapshot's own EF.ARR copies (v3.25.0)
-	const ref = fcpArrRefFromFci(rule.fciHex);
-	if (ref) {
-		const got = fcpArrRules(ref, arrs || [], f.path);
-		if (got.rules.length) rule.accessRules = { expected: got.rules };
-	}
+	// Access rules from the snapshot's own EF.ARR copies (v3.25.0); an
+	// unresolved reference is captured as such (v4.5.0)
+	const access = profilerArrCapture(rule.fciHex, arrs || [], f.path, arrMode);
+	if (access) rule.accessRules = access;
 	const seg = (f.path || '').toUpperCase().split('/').pop();
 	const fid = /^[0-9A-F]{4}$/.test(seg) ? seg : '';
 	const name = (f.name || '').toUpperCase();
@@ -22052,22 +22268,39 @@ function profilerBuildFileRuleFromSnapshot(f, ignoreFids, ignoreNames, fciMode, 
 	return rule;
 }
 
-async function profilerScanSnapshot(snapshot, ignoreFids, ignoreNames, fciMode, maskFids, onProgress) {
+async function profilerScanSnapshot(snapshot, ignoreFids, ignoreNames, fciMode, maskFids, onProgress, arrMode) {
 	const files = (snapshot && snapshot.files) ? snapshot.files : [];
 	const total = files.length;
 	// the snapshot's own EF.ARR copies feed every rule's access-rules capture
 	const arrs = profilerSnapshotArr(snapshot);
+	const stats = profilerScanStats('snapshot', fciMode, arrMode);
+	stats.visited = total;
 	if (onProgress) onProgress(0, total, '');
 	const rules = [];
 	for (let i = 0; i < files.length; i++) {
 		if (onProgress) onProgress(i + 1, total, files[i].path);
-		rules.push(profilerBuildFileRuleFromSnapshot(files[i], ignoreFids, ignoreNames, fciMode, maskFids, arrs));
+		const built = profilerBuildFileRuleFromSnapshot(files[i], ignoreFids, ignoreNames, fciMode, maskFids, arrs, arrMode);
+		if (!built) { stats.absent += 1; continue; }
+		rules.push(built);
+		stats.created += 1;
+		profilerCollectRuleStats(stats, built);
+		// A snapshot has no read step; a non-DF file without captured content
+		// is what the snapshot's own read could not capture (an ignored file is
+		// not a failure).
+		const seg = (built.path || '').toUpperCase().split('/').pop();
+		const fid = /^[0-9A-F]{4}$/.test(seg) ? seg : '';
+		const name = (built.name || '').toUpperCase();
+		const ignored = (ignoreFids && ignoreFids.has(fid)) || (ignoreNames && ignoreNames.has(name));
+		if (!built.content && !ignored && files[i].fileType !== 'df')
+			stats.unreadable.push({ path: built.path, sw: '', error: '',
+				reason: 'not-captured' });
 		if (i % 20 === 19) await new Promise(r => setTimeout(r, 0));
 	}
-	return rules;
+	stats.presentPaths = profilerPresentPaths([], rules);
+	return { rules: rules, stats: stats };
 }
 
-async function profilerBuildFileRule(path, c, ignoreFids, ignoreNames, fciMode, maskFids) {
+async function profilerBuildFileRule(path, c, ignoreFids, ignoreNames, fciMode, maskFids, arrMode, stats) {
 	let sel;
 	try {
 		sel = await pysimFetch('/api/select', { path: path });
@@ -22084,6 +22317,9 @@ async function profilerBuildFileRule(path, c, ignoreFids, ignoreNames, fciMode, 
 		numRecords: (sel.num_of_rec === null || sel.num_of_rec === undefined) ? null : sel.num_of_rec,
 		fciMode: fciMode || 'type_size',
 		fciHex: sel.fci_hex || null,
+		// the effective SFI (v4.5.0): a value, null (not supported) or
+		// undefined (unknown / not checked - nothing to assert)
+		sfi: profilerSfiRuleValue(fcpSfiEffective(sel.fci_hex || null, path, sel.fci_form)),
 		content: null,
 	};
 	// Custom FCI (v3.25.8): seed the per-data-object expectations from the
@@ -22093,14 +22329,21 @@ async function profilerBuildFileRule(path, c, ignoreFids, ignoreNames, fciMode, 
 		if (dos.length) rule.fciDos = dos;
 	}
 	// Access rules (v3.25.0): resolve the FCP's '8B' reference against the
-	// card's cached EF.ARR copies.  Captured before the ignore list - the
-	// rules are the meaningful per-file check (contents may be ignored).
+	// card's cached EF.ARR copies; an unresolved reference is captured with
+	// its reason (v4.5.0).  Captured before the ignore list - the rules are
+	// the meaningful per-file check (contents may be ignored).
 	try {
+		let arrs = await pysimArrEnsure();
 		const ref = fcpArrRefFromFci(rule.fciHex);
-		if (ref) {
-			const got = fcpArrRules(ref, await pysimArrEnsure(), path);
-			if (got.rules.length) rule.accessRules = { expected: got.rules };
-		}
+		// The capture resolves on demand too (v4.5.0 fix): the equip-time
+		// cache is symbolic, a card-tree path AID-rooted, and a DF outside the
+		// four copies is read once, deepest first (the same resolver the
+		// check uses; cached per card session).  The 'None' capture mode
+		// stores no block, so it must not read the card (v4.5.0).
+		if (arrMode !== 'none' && ref)
+			arrs = (await profilerResolveArrRef(ref, arrs, path, pysimArrResolve)).arrs;
+		const access = profilerArrCapture(rule.fciHex, arrs, path, arrMode);
+		if (access) rule.accessRules = access;
 	} catch (e) {}
 	const fid = (c.fid || sel.fid || '').toUpperCase();
 	const name = (c.name || sel.name || '').toUpperCase();
@@ -22134,9 +22377,254 @@ async function profilerBuildFileRule(path, c, ignoreFids, ignoreNames, fciMode, 
 					rule.fileSize = (rd.data || '').length / 2;
 				}
 			}
+		} else if (stats) {
+			// the contents read failed (a refused read or an error body): the
+			// rule keeps no content check, and the creation report lists it
+			stats.unreadable.push({ path: path, sw: (rd && rd.sw) || '',
+				error: (rd && rd.error) || '' });
 		}
-	} catch (e) {}
+	} catch (e) {
+		if (stats) stats.unreadable.push({ path: path, sw: '',
+			error: (e && e.message) ? e.message : String(e) });
+	}
 	return rule;
+}
+
+// ---- the profile-creation report (v4.5.0 round 2) ------------------------
+// After "Profile from card"/"Profile from snapshot" the scan summary is shown
+// before the editor: what was created, what could not be verified, and the
+// services-files check.  The draft stays unsaved until the editor's Save.
+
+const PROFILER_FCI_MODE_LABELS = {
+	type: 'Filetype only (FCP)',
+	type_size: 'Filetype + size (FCP)',
+	type_size_sfi: 'Filetype + size + SFI (FCP)',
+	exact: 'Exact FCI',
+	custom: 'Custom (per data object)',
+};
+const PROFILER_ARR_MODE_LABELS = {
+	full: 'All decoded rules (exact)',
+	rw: 'Read/write only (contains)',
+	none: 'None',
+};
+
+// The four service tables of the creation report.  The card path reuses the
+// services editor's reader (pysimServicesEnsure); a snapshot's own captured
+// copies are decoded with the same servicesDecode/SERVICES_TABLES.  The
+// snapshot's paths are AID-rooted, so the lookup folds them (profilerCanonPath)
+// onto the standard file list's symbolic path.
+async function profilerCreationServiceFiles(sourceKind, snapshot) {
+	if (sourceKind === 'card') {
+		const cache = await pysimServicesEnsure();
+		return (cache && cache.files) || {};
+	}
+	const index = await servicesPathIndex();
+	const byPath = new Map();
+	for (const f of ((snapshot && snapshot.files) || []))
+		byPath.set(profilerCanonPath(f.path), f);
+	const files = {};
+	for (const spec of SERVICES_FILES) {
+		const listPath = index && index.get(servicesFsPathKey(spec.label, SERVICES_FS_TREES[spec.key]));
+		const file = byPath.get(profilerCanonPath(listPath || spec.path))
+			|| byPath.get(profilerCanonPath(spec.path));
+		let hex = '';
+		if (file && file.content && file.content.kind === 'transparent'
+		    && typeof file.content.data === 'string')
+			hex = String(file.content.data).replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+		if (!hex) { files[spec.key] = { present: false }; continue; }
+		files[spec.key] = { present: true, hex: hex,
+			dec: servicesDecode(spec.key, efBytes(hex)) };
+	}
+	return files;
+}
+
+// The service table(s) a feature's enabled bit belongs to, for the report's
+// "table" column: SST / UST / EST / IST.
+function profilerCreationServiceKeys(files, featureName) {
+	const keys = [];
+	const dec = key => (files && files[key] && files[key].present) ? (files[key].dec || null) : null;
+	const feature = SERVICES_CROSS_REF.find(f => f.f === featureName);
+	if (!feature) return keys;
+	const st = servicesFeatureState(feature, dec('sst'), dec('ust'), dec('est'), dec('ist'));
+	for (const spec of SERVICES_FILES) {
+		if (!dec(spec.key)) continue;
+		if (spec.key === 'sst' ? st.sst === 'on' : st[spec.key] === true) keys.push(spec.key.toUpperCase());
+	}
+	return keys;
+}
+
+// The services check of the report: the existing declared-trees/report pair,
+// fed with the present-path set of the scan.  Missing files are one row per
+// path with its declaring table and role; `unchecked` is counted separately.
+async function profilerCreationServices(stats, sourceKind, snapshot) {
+	const files = await profilerCreationServiceFiles(sourceKind, snapshot);
+	const tables = SERVICES_FILES.filter(spec => files[spec.key] && files[spec.key].present).length;
+	const index = await servicesPathIndex();
+	if (!index || !index.size)
+		return { tables: tables, missing: [], unchecked: [], error: 'list' };
+	if (!tables) return { tables: 0, missing: [], unchecked: [] };
+	const report = servicesFsReport(servicesFsDeclaredTrees(files), index, (stats && stats.presentPaths) || []);
+	const missing = [];
+	for (const entry of (report.missing || [])) {
+		const keys = profilerCreationServiceKeys(files, entry.feature);
+		const roles = SERVICES_FS_MAP[entry.feature] || [];
+		for (const path of entry.paths) {
+			const role = roles.find(r => servicesFsRolePath(index, r, entry.tree) === path) || '';
+			missing.push({ service: entry.feature,
+				table: keys.length ? keys.join(' + ') : entry.tree, role: role, path: path });
+		}
+	}
+	const unchecked = (report.unchecked || []).map(entry => ({
+		service: entry.feature,
+		table: profilerCreationServiceKeys(files, entry.feature).join(' + ') || entry.tree,
+		roles: (entry.roles || []).slice(),
+	}));
+	return { tables: tables, missing: missing, unchecked: unchecked };
+}
+
+let _profilerCreate = null;
+
+// Open the report for a finished scan (the draft is not in the store yet).
+async function profilerCreateOpen(profile, stats, sourceKind, sourceLabel, snapshot) {
+	try {
+		stats.services = await profilerCreationServices(stats, sourceKind, snapshot);
+	} catch (e) {
+		stats.services = { tables: 0, missing: [], unchecked: [],
+			error: (e && e.message) ? e.message : String(e) };
+	}
+	_profilerCreate = { profile: profile, stats: stats,
+		sourceKind: sourceKind, sourceLabel: sourceLabel || '' };
+	profilerCreateRender();
+	const modal = document.getElementById('profiler-create-modal');
+	if (modal) modal.classList.remove('hidden');
+}
+
+function profilerCreateRender() {
+	if (!_profilerCreate) return;
+	const pending = _profilerCreate;
+	const titleEl = document.getElementById('profiler-create-title');
+	const sourceEl = document.getElementById('profiler-create-source');
+	const summaryEl = document.getElementById('profiler-create-summary');
+	const listsEl = document.getElementById('profiler-create-lists');
+	if (titleEl) titleEl.textContent = t('Profile creation report') + ': ' + pending.profile.name;
+	if (sourceEl) {
+		const fci = PROFILER_FCI_MODE_LABELS[pending.stats.fciMode] || pending.stats.fciMode;
+		const arr = PROFILER_ARR_MODE_LABELS[pending.stats.arrMode] || pending.stats.arrMode;
+		sourceEl.textContent =
+			(pending.sourceKind === 'snapshot' ? t('Source: snapshot') : t('Source: card'))
+			+ (pending.sourceLabel ? ' ' + pending.sourceLabel : '')
+			+ ' \u00b7 ' + t('FCP/FCI check') + ': ' + t(fci)
+			+ ' \u00b7 ' + t('Access rules to capture') + ': ' + t(arr);
+	}
+	if (summaryEl) summaryEl.innerHTML = profilerCreateSummaryHtml(pending.stats);
+	if (listsEl) listsEl.innerHTML = profilerCreateListsHtml(pending.stats);
+}
+
+// The summary block: the scan's counters (the access split and the services
+// counts included).
+function profilerCreateSummaryHtml(stats) {
+	stats = stats || {};
+	const svc = stats.services || {};
+	const row = (label, value) => '<div class="flex gap-2">'
+		+ '<span class="w-64 shrink-0 text-gray-500 dark:text-slate-400">' + esc(label) + '</span>'
+		+ '<span class="font-mono text-gray-700 dark:text-slate-300">' + esc(String(value)) + '</span></div>';
+	let access = String(stats.withAccess || 0);
+	if (stats.accessExact || stats.accessContains)
+		access += ' (' + t('exact') + ' ' + (stats.accessExact || 0) + ', '
+			+ t('contains') + ' ' + (stats.accessContains || 0) + ')';
+	let html = '<div class="text-xs leading-snug">';
+	html += row(t('Rules created'), stats.created || 0);
+	html += row(t('Files visited'), stats.visited || 0);
+	html += row(t('Absent (SELECT failed)'), stats.absent || 0);
+	html += row(t('Contents captured'), stats.withContents || 0);
+	html += row(t('Access rules captured'), access);
+	html += row(t('No EF.ARR reference'), stats.noArrRef || 0);
+	html += row(t('Unreadable files'), (stats.unreadable || []).length);
+	html += row(t('Unresolved EF.ARR references'), (stats.arrUnresolved || []).length);
+	html += row(t('SFI could not be determined'), (stats.sfiUnknown || []).length);
+	html += row(t('Service tables read'), svc.tables || 0);
+	html += row(t('Missing files for enabled services'), (svc.missing || []).length);
+	if ((svc.unchecked || []).length)
+		html += row(t('Unchecked services'), svc.unchecked.length);
+	return html + '</div>';
+}
+
+// The three lists (unreadable files, broken access references, missing service
+// files), each hidden when empty; the empty state names the clean result.
+function profilerCreateListsHtml(stats) {
+	stats = stats || {};
+	const svc = stats.services || {};
+	const block = (title, items, render) => {
+		if (!items.length) return '';
+		let html = '<div class="mt-3"><div class="text-xs font-medium mb-1">'
+			+ esc(title) + ' (' + items.length + ')</div>'
+			+ '<div class="text-xs font-mono space-y-0.5">';
+		for (const it of items) html += '<div>' + render(it) + '</div>';
+		return html + '</div></div>';
+	};
+	const unreadable = (stats.unreadable || []).map(it =>
+		'<span>' + esc(it.path) + '</span>'
+		+ (it.sw ? ' <span class="text-gray-500 dark:text-slate-400">SW ' + esc(it.sw) + '</span>' : '')
+		+ (it.reason === 'not-captured'
+			? ' <span class="text-amber-600 dark:text-amber-400">' + esc(t('not captured in the snapshot')) + '</span>'
+			: (it.error ? ' <span class="text-amber-600 dark:text-amber-400">' + esc(it.error) + '</span>' : '')));
+	const broken = (stats.arrUnresolved || []).map(it =>
+		'<span>' + esc(it.path) + '</span>'
+		+ (it.ref ? ' <span>' + esc(it.ref) + '</span>' : '')
+		+ ' <span class="text-amber-600 dark:text-amber-400">' + esc(profilerArrReasonText(it.reason)) + '</span>');
+	const missing = (svc.missing || []).map(it =>
+		'<span>' + esc(it.service) + '</span> '
+		+ '<span class="text-gray-500 dark:text-slate-400">' + esc(it.table) + '</span> '
+		+ '<span>' + esc(it.path) + '</span>');
+	const sfiUnknown = (stats.sfiUnknown || []).map(it => {
+		const c = { detail: it.reason,
+			raw: (it.reason === 'not-fcp' || it.reason === 'no-fid') ? '' : it.value,
+			body: it.reason === 'not-fcp' ? it.value : '' };
+		return '<span>' + esc(it.path) + '</span> '
+			+ '<span class="text-amber-600 dark:text-amber-400">' + profilerSfiUnknownText(c) + '</span>';
+	});
+	let html = '';
+	html += block(t('Unreadable files'), unreadable, x => x);
+	html += block(t('Broken access references'), broken, x => x);
+	html += block(t('Missing files for enabled services'), missing, x => x);
+	html += block(t('SFI could not be determined'), sfiUnknown, x => x);
+	if (!unreadable.length && !broken.length && !missing.length && !sfiUnknown.length
+	    && !svc.error && svc.tables)
+		html += '<div class="mt-3 text-xs text-emerald-600 dark:text-emerald-400">'
+			+ esc(t('No problems found')) + '</div>';
+	if (svc.error === 'list')
+		html += '<div class="mt-3 text-xs text-amber-600 dark:text-amber-400">'
+			+ esc(t('The standard file list could not be loaded')) + '</div>';
+	else if (svc.error)
+		html += '<div class="mt-3 text-xs text-amber-600 dark:text-amber-400">'
+			+ esc(t('The services check failed') + ': ' + svc.error) + '</div>';
+	else if (!svc.tables)
+		html += '<div class="mt-3 text-xs text-gray-500 dark:text-slate-400">'
+			+ esc(t('No service table was captured - the services check was skipped')) + '</div>';
+	return html;
+}
+
+// "Open the editor": the draft joins the store here (and only here).
+function profilerCreateOpenEditor() {
+	const pending = _profilerCreate;
+	if (!pending) return;
+	_profilerCreate = null;
+	const modal = document.getElementById('profiler-create-modal');
+	if (modal) modal.classList.add('hidden');
+	profiles.push(pending.profile);
+	profilerSave();
+	profilerEdit(profiles.length - 1);
+}
+
+// "Discard": the draft was never stored; drop it after a confirmation.
+async function profilerCreateDiscard() {
+	const pending = _profilerCreate;
+	if (!pending) return;
+	if (!(await pysimConfirm(t('Discard this profile?') + ' '
+		+ t('The scan results are not saved.')))) return;
+	_profilerCreate = null;
+	const modal = document.getElementById('profiler-create-modal');
+	if (modal) modal.classList.add('hidden');
 }
 
 // Card snapshot entry: metadata + raw FCI + exact contents for every readable
@@ -22199,6 +22687,7 @@ async function profilerBuildSnapshotFile(path, c, timing) {
 		recordLen: (sel.record_len === null || sel.record_len === undefined) ? null : sel.record_len,
 		numRecords: (sel.num_of_rec === null || sel.num_of_rec === undefined) ? null : sel.num_of_rec,
 		fciHex: sel.fci_hex || null,
+		fciForm: sel.fci_form || null,
 		content: null,
 		timing: null,
 	};
@@ -22305,6 +22794,9 @@ function profilerEdit(i) {
 	profilerDraft = JSON.parse(JSON.stringify(p));
 	// a fresh draft starts with every access-rules block collapsed
 	_profilerArrOpen = {};
+	_profilerRuleSel = new Set();
+	_profilerBulkMsg = '';
+	_profilerSfiMsg = {};
 	profilerSetView('editor');
 	document.getElementById('profiler-name').value = profilerDraft.name;
 	profilerRenderEditor();
@@ -22500,14 +22992,30 @@ function profilerDeleteRule(i) {
 	if (!profilerDraft) return;
 	profilerDraft.rules.splice(i, 1);
 	_profilerArrOpen = profilerArrShiftOpen(_profilerArrOpen, i);
+	const nextSel = new Set();
+	for (const idx of _profilerRuleSel) {
+		if (idx < i) nextSel.add(idx);
+		else if (idx > i) nextSel.add(idx - 1);
+	}
+	_profilerRuleSel = nextSel;
+	// the transient SFI hints are index-keyed: a shift would show them on the
+	// wrong rule
+	_profilerSfiMsg = {};
 	profilerRenderEditor();
 }
 
 function profilerRenderEditor() {
 	if (!profilerDraft) return;
+	// The page itself scrolls; a full re-render (the bulk actions, a mode
+	// switch) would otherwise jump to the top on a large profile (v4.5.0).
+	const prevScroll = (typeof window !== 'undefined') ? window.scrollY : null;
+	const bulkEl = document.getElementById('profiler-bulk');
 	const el = document.getElementById('profiler-rules');
+	if (bulkEl)
+		bulkEl.innerHTML = profilerDraft.rules.length ? profilerBulkToolbarHtml() : '';
 	if (!profilerDraft.rules.length) {
 		el.innerHTML = '<span class="text-gray-400">' + t('No rules defined.') + '</span>';
+		if (prevScroll !== null) window.scrollTo(0, prevScroll);
 		return;
 	}
 	let html = '';
@@ -22516,6 +23024,95 @@ function profilerRenderEditor() {
 		html += profilerRenderRule(i, r);
 	}
 	el.innerHTML = html;
+	if (prevScroll !== null) window.scrollTo(0, prevScroll);
+}
+
+// ---- the bulk rule toolbar (v4.5.0 round 3) ------------------------------
+// A 100-rule profile needs bulk control of the per-rule checks: a checkbox
+// per rule, then Contents/Access off/on over the selected rules.  Contents
+// off drops the captured data (content = null) - it cannot be restored by
+// "on", which only reports rules without captured content; Access off keeps
+// the captured rules (enabled = false, the per-rule None/Check toggle).
+function profilerRuleSelect(i, on) {
+	if (on) _profilerRuleSel.add(i); else _profilerRuleSel.delete(i);
+	// Minimal update: only the toolbar's selection count changes.  Rebuilding
+	// the whole editor on a 100-rule profile would drop the scroll position
+	// and the checkbox focus the click just set (v4.5.0).
+	const bulkEl = (typeof document !== 'undefined')
+		? document.getElementById('profiler-bulk') : null;
+	if (bulkEl && profilerDraft && profilerDraft.rules.length)
+		bulkEl.innerHTML = profilerBulkToolbarHtml();
+}
+
+function profilerBulkSelectAll(on) {
+	if (!profilerDraft) return;
+	_profilerRuleSel = new Set();
+	if (on) profilerDraft.rules.forEach((r, idx) => _profilerRuleSel.add(idx));
+	_profilerBulkMsg = '';
+	profilerRenderEditor();
+}
+
+function profilerBulkContents(on) {
+	if (!profilerDraft) return;
+	let changed = 0, skipped = 0;
+	profilerDraft.rules.forEach((r, idx) => {
+		if (!_profilerRuleSel.has(idx)) return;
+		if (on) { if (!r.content) skipped += 1; }
+		else if (r.content) { r.content = null; changed += 1; }
+		else skipped += 1;
+	});
+	_profilerBulkMsg = t('Contents:') + ' ' + (on ? t('on') : t('off')) + ' \u2014 '
+		+ t('Changed') + ' ' + changed + ', ' + t('skipped') + ' ' + skipped;
+	profilerRenderEditor();
+}
+
+function profilerBulkAccess(on) {
+	if (!profilerDraft) return;
+	let changed = 0, skipped = 0;
+	profilerDraft.rules.forEach((r, idx) => {
+		if (!_profilerRuleSel.has(idx)) return;
+		const ar = r.accessRules;
+		if (!ar) { skipped += 1; return; }
+		if (on) {
+			if (ar.enabled === false) { delete ar.enabled; changed += 1; }
+			else skipped += 1;
+		} else if (ar.enabled !== false) { ar.enabled = false; changed += 1; }
+		else skipped += 1;
+	});
+	_profilerBulkMsg = t('Access rules:') + ' ' + (on ? t('on') : t('off')) + ' \u2014 '
+		+ t('Changed') + ' ' + changed + ', ' + t('skipped') + ' ' + skipped;
+	profilerRenderEditor();
+}
+
+function profilerBulkToolbarHtml() {
+	const total = profilerDraft ? profilerDraft.rules.length : 0;
+	const n = _profilerRuleSel.size;
+	const btn = 'px-2 py-0.5 rounded border border-gray-300 dark:border-slate-600 '
+		+ 'hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-300';
+	let html = '<div class="flex flex-wrap items-center gap-2 text-xs p-2 border '
+		+ 'border-gray-200 dark:border-slate-600 rounded">';
+	html += '<span class="text-gray-500 dark:text-slate-400">'
+		+ esc(t('Selected') + ': ' + n + ' / ' + total) + '</span>';
+	html += '<button onclick="profilerBulkSelectAll(true)" class="' + btn + '">'
+		+ esc(t('Select all')) + '</button>';
+	html += '<button onclick="profilerBulkSelectAll(false)" class="' + btn + '">'
+		+ esc(t('None')) + '</button>';
+	html += '<span class="mx-1 text-gray-300 dark:text-slate-600">\u00b7</span>';
+	html += '<span class="text-gray-500 dark:text-slate-400">' + esc(t('Contents:')) + '</span>';
+	html += '<button onclick="profilerBulkContents(false)" class="' + btn + '">'
+		+ esc(t('off')) + '</button>';
+	html += '<button onclick="profilerBulkContents(true)" class="' + btn + '">'
+		+ esc(t('on')) + '</button>';
+	html += '<span class="mx-1 text-gray-300 dark:text-slate-600">\u00b7</span>';
+	html += '<span class="text-gray-500 dark:text-slate-400">' + esc(t('Access rules:')) + '</span>';
+	html += '<button onclick="profilerBulkAccess(false)" class="' + btn + '">'
+		+ esc(t('off')) + '</button>';
+	html += '<button onclick="profilerBulkAccess(true)" class="' + btn + '">'
+		+ esc(t('on')) + '</button>';
+	if (_profilerBulkMsg)
+		html += '<span class="ml-auto text-gray-500 dark:text-slate-400">'
+			+ esc(_profilerBulkMsg) + '</span>';
+	return html + '</div>';
 }
 
 function profilerRenderRule(i, r) {
@@ -22528,6 +23125,9 @@ function profilerRenderRule(i, r) {
 	const fciMode = r.fciMode || 'type_size';
 	let html = '<div class="mb-2 p-3 border border-gray-200 dark:border-slate-600 rounded">';
 	html += '<div class="flex items-center gap-2 mb-2">';
+	html += '<input type="checkbox" class="rounded border-gray-300 dark:border-slate-600" data-profiler-rule-sel="' + i + '"'
+		+ (_profilerRuleSel.has(i) ? ' checked' : '')
+		+ ' onchange="profilerRuleSelect(' + i + ',this.checked)" title="' + esc(t('Select this rule')) + '">';
 	html += '<span class="text-xs font-semibold text-gray-500 dark:text-slate-400">#' + (i + 1) + '</span>';
 	html += '<button onclick="profilerDeleteRule(' + i + ')" class="ml-auto px-2 py-0.5 text-xs rounded bg-red-600 text-white hover:bg-red-700">' + esc(t('Delete')) + '</button>';
 	html += '</div>';
@@ -22543,6 +23143,7 @@ function profilerRenderRule(i, r) {
 		'<select onchange="profilerUpdateRuleFciMode(' + i + ',this.value)" class="w-full border border-gray-300 dark:border-slate-600 text-xs rounded px-2 py-1 dark:bg-slate-800">' +
 		'<option value="type"' + (fciMode === 'type' ? ' selected' : '') + '>' + esc(t('Filetype only (FCP)')) + '</option>' +
 		'<option value="type_size"' + (fciMode === 'type_size' ? ' selected' : '') + '>' + esc(t('Filetype + size (FCP)')) + '</option>' +
+		'<option value="type_size_sfi"' + (fciMode === 'type_size_sfi' ? ' selected' : '') + '>' + esc(t('Filetype + size + SFI (FCP)')) + '</option>' +
 		'<option value="exact"' + (fciMode === 'exact' ? ' selected' : '') + '>' + esc(t('Exact FCI')) + '</option>' +
 		'<option value="custom"' + (fciMode === 'custom' ? ' selected' : '') + '>' + esc(t('Custom (per data object)')) + '</option>' +
 		'</select></div>';
@@ -22557,6 +23158,15 @@ function profilerRenderRule(i, r) {
 			'<input type="number" value="' + (r.recordLen === null ? '' : r.recordLen) + '" oninput="profilerUpdateRule(' + i + ',\'recordLen\',this.value===\'\'?null:parseInt(this.value))" class="w-full font-mono text-xs border border-gray-300 dark:border-slate-600 rounded px-2 py-1 dark:bg-slate-800" placeholder="—"></div>';
 		html += '<div class="flex-1"><label class="block text-xs text-gray-600 dark:text-slate-400 mb-0.5">' + esc(t('Record count')) + '</label>' +
 			'<input type="number" value="' + (r.numRecords === null ? '' : r.numRecords) + '" oninput="profilerUpdateRule(' + i + ',\'numRecords\',this.value===\'\'?null:parseInt(this.value))" class="w-full font-mono text-xs border border-gray-300 dark:border-slate-600 rounded px-2 py-1 dark:bg-slate-800" placeholder="—"></div>';
+	}
+	if (fciMode === 'type_size_sfi') {
+		// 2 hex digits = the effective SFI; empty = not supported (null); an
+		// untouched legacy rule keeps undefined = not checked (v4.5.0)
+		const sfiVal = (r.sfi === undefined || r.sfi === null) ? '' : r.sfi;
+		const sfiPh = r.sfi === undefined ? t('not checked') : t('not supported');
+		html += '<div class="flex-1"><label class="block text-xs text-gray-600 dark:text-slate-400 mb-0.5">' + esc(t('SFI (2 hex)')) + '</label>' +
+			'<input value="' + escHtml(sfiVal) + '" maxlength="2" placeholder="' + escHtml(sfiPh) + '" oninput="profilerUpdateRuleSfi(' + i + ',this.value,this)" onchange="profilerRenderEditor()" class="w-full font-mono text-xs border border-gray-300 dark:border-slate-600 rounded px-2 py-1 dark:bg-slate-800">' +
+			'<div id="profiler-sfi-msg-' + i + '" class="text-xs text-amber-600 dark:text-amber-400">' + escHtml(_profilerSfiMsg[i] ? t(_profilerSfiMsg[i]) : '') + '</div></div>';
 	}
 	html += '</div>';
 	if (fciMode === 'exact') {
@@ -22733,11 +23343,26 @@ function profilerRenderAccessRulesEditor(i, r) {
 	for (let ri = 0; ri < lines.length; ri++) {
 		html += profilerArrRuleHtml(i, ri, lines[ri]);
 	}
-	if (!lines.length) {
+	if (ar && ar.unresolved && !lines.length) {
+		// A reference that did not resolve when the profile was captured
+		// (v4.5.0): read-only, names the reference and the reason.
+		html += '<div class="mb-1 text-xs text-yellow-600 dark:text-yellow-400 pl-2">' +
+			esc(t('The EF.ARR reference did not resolve when the profile was captured') +
+				(ar.ref ? ' (' + ar.ref + ')' : '') + ': ' + profilerArrReasonText(ar.reason)) + '</div>';
+	} else if (!lines.length) {
 		html += '<div class="mb-1 text-xs text-gray-400 dark:text-slate-500">' + esc(t('Captured when the profile is created from a card or a snapshot')) + '</div>';
 	}
 	html += '<button onclick="profilerArrAddRule(' + i + ')" class="mb-2 text-xs px-2 py-0.5 rounded bg-gray-200 dark:bg-slate-700 hover:bg-gray-300 dark:hover:bg-slate-600 text-gray-700 dark:text-slate-300">+ ' + esc(t('rule')) + '</button>';
 	return html;
+}
+
+// The unresolved capture's reason in words (v4.5.0).
+function profilerArrReasonText(reason) {
+	if (reason === 'malformed') return t('malformed reference');
+	if (reason === 'no copy') return t('no EF.ARR copy');
+	if (reason === 'record out of range') return t('record out of range');
+	if (reason === 'no rules') return t('no decodable rules');
+	return String(reason || '');
 }
 
 function profilerArrToggleOpen(i) {
@@ -22981,10 +23606,64 @@ function profilerUpdateRuleFileType(i, value) {
 	profilerRenderEditor();
 }
 
+// The 'type_size_sfi' field (v4.5.0): 2 hex digits = the effective SFI,
+// empty = null ("the SFI is not supported for the selected file").  A legacy
+// rule keeps undefined until the field is set or the rule is re-captured.
+// The input rejects any non-hex character and a 2-digit code outside 01..1E
+// (the SFI is 1..30 - TS 102 221 §8.3) with a hint.  A rejected value must
+// NOT rewrite the draft: null is a positive "not supported" assertion, so
+// keeping the previous value (and snapping the text back to it) is the only
+// honest refusal.  A half-typed digit is left for the next keystroke without
+// touching the draft; the onchange re-render restores the draft's text.  The
+// hint is kept in `_profilerSfiMsg` so it survives that re-render.
+function profilerUpdateRuleSfi(i, value, input) {
+	if (!profilerDraft) return;
+	const r = profilerDraft.rules[i];
+	const original = String(value || '').trim();
+	const upper = original.toUpperCase();
+	const clean = upper.replace(/[^0-9A-F]/g, '').slice(0, 2);
+	const draftText = (r.sfi === undefined || r.sfi === null) ? '' : String(r.sfi);
+	let hintKey = '';
+	if (original === '') {
+		// an explicit clear is the "not supported" state
+		r.sfi = null;
+	} else if (clean.length === 2) {
+		const n = parseInt(clean, 16);
+		if (n >= 1 && n <= 30) {
+			r.sfi = clean;
+		} else {
+			// keep the draft's value: a refused code is not "not supported"
+			hintKey = 'The SFI must be 01..1E (1..30)';
+		}
+	} else if (clean.length === 0) {
+		// only non-hex characters: nothing usable, keep the draft
+		hintKey = 'Only hex digits 0-9 and A-F are allowed';
+	} else if (clean !== upper) {
+		// a half-typed digit after stripping a non-hex character
+		hintKey = 'Only hex digits 0-9 and A-F are allowed';
+	}
+	const hint = hintKey ? t(hintKey) : '';
+	if (input) {
+		// a rejected 2-digit code (or all-non-hex) snaps back to the draft so
+		// the refused entry does not linger; a partial digit stays typeable
+		const rejected = clean.length !== 1 && hint !== '';
+		const show = rejected ? draftText : clean;
+		if (show !== original) input.value = show;
+	}
+	// the key, not the translated string: the per-rule span re-translates it
+	// when the language changes (v4.5.0)
+	if (hintKey) _profilerSfiMsg[i] = hintKey; else delete _profilerSfiMsg[i];
+	const msg = (typeof document !== 'undefined')
+		? document.getElementById('profiler-sfi-msg-' + i) : null;
+	if (msg) msg.textContent = hint;
+}
+
 function profilerUpdateRuleFciMode(i, value) {
 	if (!profilerDraft) return;
 	const r = profilerDraft.rules[i];
 	r.fciMode = value;
+	// the SFI field's transient hint belongs to that mode's input
+	delete _profilerSfiMsg[i];
 	// Custom mode has no raw-FCI field: seed the data objects from the rule's
 	// captured FCI when the list is still empty (the same all-'value' seeding
 	// a profile created from a card or a snapshot gets, v3.25.8).  A rule
@@ -23068,11 +23747,16 @@ async function profilerCheck(i) {
 }
 
 async function profilerRunProfile(p, source, header, extraResults, labels) {
+	// One source for the rules and the extra-file walk: "Check card" passes
+	// null (the live card), and the walk must not dereference it (v4.5.0).
+	source = source || profilerLiveSource();
 	profilerSetView('results');
 	profilerResultsHeader = header || null;
 	const prog = document.getElementById('profiler-progress');
 	document.getElementById('profiler-summary').innerHTML = '';
 	document.getElementById('profiler-report').innerHTML = '';
+	const extraEl = document.getElementById('profiler-extra-files');
+	if (extraEl) extraEl.innerHTML = '';
 	const results = [];
 	for (let ri = 0; ri < p.rules.length; ri++) {
 		const r = p.rules[ri];
@@ -23080,7 +23764,24 @@ async function profilerRunProfile(p, source, header, extraResults, labels) {
 		results.push(await profilerRunRule(r, source));
 	}
 	if (extraResults && extraResults.length) results.push(...extraResults);
-	prog.textContent = '';
+	// Extra files are informational (v4.5.0 round 3): a profile demands its
+	// rules to exist; it does not require other files to be absent.  The
+	// snapshot-to-snapshot comparison keeps its fail-on-extra contract
+	// (extraResults is non-empty there).
+	profilerRunInfo = null;
+	if (!extraResults && typeof source.extraFiles === 'function') {
+		try {
+			const rulePaths = new Set(p.rules.map(r => profilerCanonPath(r.path)));
+			const files = await source.extraFiles(rulePaths, (done, total) => {
+				if (prog) prog.textContent = t('Checking the file set:') + ' ' + done + ' / ' + total;
+			});
+			profilerRunInfo = { files: files || [] };
+		} catch (e) {
+			// a walk failure (the card went away) is a note, never a verdict
+			profilerRunInfo = { files: [], error: (e && e.message) ? e.message : String(e) };
+		}
+	}
+	if (prog) prog.textContent = '';
 	profilerResults = results;
 	profilerResultsLabels = labels || null;
 	profilerRenderResultsView();
@@ -23220,13 +23921,40 @@ function profilerRenderResultsView() {
 		else if (res.status === 'fail') failed++;
 		else errors++;
 	}
-	document.getElementById('profiler-summary').innerHTML = '<span class="text-emerald-600 font-semibold">' + passed + ' ' + t('passed') + '</span>' +
+	let summary = '<span class="text-emerald-600 font-semibold">' + passed + ' ' + t('passed') + '</span>' +
 		' · <span class="text-red-600 font-semibold">' + failed + ' ' + t('failed') + '</span>' +
 		' · <span class="text-yellow-600 font-semibold">' + errors + ' ' + t('errors') + '</span>';
+	const extraCount = profilerRunInfo && !profilerRunInfo.error
+		? (profilerRunInfo.files || []).length : 0;
+	if (extraCount)
+		summary += ' · <span class="text-gray-500 dark:text-slate-400">'
+			+ esc(t('Extra files:')) + ' ' + extraCount + '</span>';
+	document.getElementById('profiler-summary').innerHTML = summary;
 	const shown = profilerVisibleResults(profilerResults, profilerMismatchOnly);
 	document.getElementById('profiler-report').innerHTML = shown.length
 		? profilerRenderReport(shown, profilerResultsLabels)
 		: '<div class="text-sm text-emerald-600">' + esc(t('No mismatches')) + '</div>';
+	const extraEl = document.getElementById('profiler-extra-files');
+	if (extraEl) extraEl.innerHTML = profilerExtraFilesHtml(profilerRunInfo);
+}
+
+// The informational extra-file block: files present on the checked source
+// that the profile does not mention.  Never part of the verdict.
+function profilerExtraFilesHtml(info) {
+	if (!info) return '';
+	if (info.error)
+		return '<div class="mt-2 text-xs text-amber-600 dark:text-amber-400">'
+			+ esc(t('The file set could not be checked') + ': ' + info.error) + '</div>';
+	const files = info.files || [];
+	if (!files.length) return '';
+	let html = '<details class="mt-3 border border-gray-200 dark:border-slate-600 rounded p-2">' +
+		'<summary class="text-xs font-medium cursor-pointer text-gray-600 dark:text-slate-300">' +
+		esc(t('Extra files on the card, not required to be absent')) + ' (' + files.length + ')</summary>' +
+		'<div class="mt-1 text-xs font-mono text-gray-600 dark:text-slate-400">';
+	for (const f of files)
+		html += '<div>' + esc(f.path) + (f.name
+			? ' <span class="text-gray-500 dark:text-slate-500">(' + esc(f.name) + ')</span>' : '') + '</div>';
+	return html + '</div></details>';
 }
 
 function profilerLiveSource() {
@@ -23236,6 +23964,18 @@ function profilerLiveSource() {
 		// the card's ARR cache (read once per session at equip) - fetched
 		// lazily, only when a rule checks access rules
 		arrs: () => pysimArrEnsure(),
+		// on-demand EF.ARR resolution for a DF outside the equip-time copies
+		// (v4.5.0): the rule path's DF segments are sent as they are - the
+		// server resolves symbolic standard names ('ADF.USIM'), AIDs and FID
+		// paths ('MF/7F20')
+		resolveArr: df => pysimArrResolve(df),
+		// the card's present-file set not covered by the profile's rules:
+		// a metadata-only walk (one SELECT per candidate, no contents read;
+		// v4.5.0 round 3)
+		extraFiles: async (rulePaths, onProgress) => {
+			const present = await profilerWalkFileSet(onProgress);
+			return present.filter(f => !rulePaths.has(profilerCanonPath(f.path)));
+		},
 	};
 }
 
@@ -23253,6 +23993,7 @@ function profilerSnapshotSource(snapshot) {
 				record_len: f.recordLen,
 				num_of_rec: f.numRecords,
 				fci_hex: f.fciHex,
+				fci_form: f.fciForm || null,
 				exists: true,
 			};
 		},
@@ -23265,6 +24006,11 @@ function profilerSnapshotSource(snapshot) {
 		},
 		// the snapshot's own EF.ARR copies (memoized per source)
 		arrs: () => arrCache || (arrCache = profilerSnapshotArr(snapshot)),
+		// the snapshot's files not covered by the profile's rules
+		// (informational, v4.5.0 round 3)
+		extraFiles: async rulePaths => (snapshot.files || [])
+			.filter(f => !rulePaths.has(profilerCanonPath(f.path)))
+			.map(f => ({ path: f.path, name: f.name || null })),
 	};
 }
 
@@ -23309,6 +24055,26 @@ async function profilerRunRule(r, source) {
 			const ok = sel.num_of_rec === r.numRecords;
 			if (!ok) { res.status = 'fail'; sizeMismatch = true; }
 			res.checks.push({ label: 'numRecords', expected: r.numRecords, actual: sel.num_of_rec, ok: ok });
+		}
+	}
+	if (fciMode === 'type_size_sfi' && r.sfi !== undefined) {
+		// The effective SFI, computed the same way on both sides (v4.5.0):
+		// an explicit '88' carries it in b8..b4; '88' length 0 means "not
+		// supported" (null); without '88' it is FID & 0x1F (TS 102 221
+		// V18.4.0 §11.1.1.4.8, ISO 7816-4 §5.3.3.1).  null is a state of its
+		// own - a value vs null is a mismatch either way.  A legacy rule
+		// switched to this mode keeps sfi undefined = not checked (skip).
+		const sfi = fcpSfiEffective(sel.fci_hex, r.path, sel.fci_form);
+		if (sfi.source === 'unknown') {
+			if (res.status === 'pass') res.status = 'error';
+			res.checks.push({ label: 'sfi', expected: r.sfi, actual: null, ok: false,
+				unverifiable: true, source: sfi.source, detail: sfi.detail || '',
+				raw: sfi.raw || '', body: sfi.body || '' });
+		} else {
+			const ok = r.sfi === sfi.value;
+			if (!ok) res.status = 'fail';
+			res.checks.push({ label: 'sfi', expected: r.sfi, actual: sfi.value, ok: ok,
+				source: sfi.source });
 		}
 	}
 	if (fciMode === 'exact' && r.fciHex) {
@@ -23361,37 +24127,54 @@ async function profilerRunRule(r, source) {
 	}
 	// Access rules (v3.25.0): the decoded conditions of the EF.ARR record the
 	// FCI's '8B' reference points at - record-number independent, so cards
-	// with a different EF.ARR layout still verify.
-	if (r.accessRules && r.accessRules.enabled !== false && (r.accessRules.expected || []).length) {
-		// 'contains' (per operation, v3.25.4): every listed rule must be granted
-		// by the card - matched per AM bit / command entry, whatever AM grouping
-		// the card uses - and a rule not listed is not checked.
+	// with a different EF.ARR layout still verify.  A rule captured with an
+	// unresolved reference (v4.5.0) reports it as unverifiable instead of
+	// silently checking nothing.
+	const arExpected = (r.accessRules && r.accessRules.expected) || [];
+	const arUnresolved = !!(r.accessRules && r.accessRules.unresolved && !arExpected.length);
+	if (r.accessRules && r.accessRules.enabled !== false && (arUnresolved || arExpected.length)) {
 		const arMode = r.accessRules.mode === 'contains' ? 'contains' : 'exact';
-		const ref = fcpArrRefFromFci(sel.fci_hex);
-		if (!ref) {
-			res.status = 'fail';
-			res.checks.push({ label: 'accessRules', mode: arMode, expected: r.accessRules.expected, actual: null, ok: false,
-				missing: r.accessRules.expected.slice(), extra: [] });
+		if (arUnresolved) {
+			if (res.status === 'pass') res.status = 'error';
+			res.checks.push({ label: 'accessRules', mode: arMode, expected: [],
+				actual: null, ok: false, unresolved: true,
+				unresolvedRef: r.accessRules.ref || '',
+				unresolvedReason: r.accessRules.reason || '',
+				missing: [], extra: [] });
 		} else {
-			let arrs = [];
-			try {
-				arrs = !source.arrs ? [] : (typeof source.arrs === 'function' ? await source.arrs() : source.arrs);
-			} catch (e) { arrs = []; }
-			const got = fcpArrRules(ref, arrs, r.path);
-			if (!got.found) {
-				if (res.status === 'pass') res.status = 'error';
-				res.checks.push({ label: 'accessRules', mode: arMode, expected: r.accessRules.expected, actual: null, ok: false,
-					unresolved: true, missing: [], extra: [] });
+			const ref = fcpArrRefFromFci(sel.fci_hex);
+			if (!ref) {
+				res.status = 'fail';
+				res.checks.push({ label: 'accessRules', mode: arMode, expected: arExpected, actual: null, ok: false,
+					missing: arExpected.slice(), extra: [] });
 			} else {
-				const exp = r.accessRules.expected;
-				const missing = arMode === 'contains'
-					? exp.filter(x => !fcpArrRuleSatisfied(x, got.rules))
-					: exp.filter(x => !got.rules.includes(x));
-				const extra = arMode === 'contains' ? [] : got.rules.filter(x => !exp.includes(x));
-				const ok = !missing.length && !extra.length;
-				if (!ok) res.status = 'fail';
-				res.checks.push({ label: 'accessRules', mode: arMode, expected: exp, actual: got.rules, ok: ok,
-					missing: missing, extra: extra });
+				let arrs = [];
+				try {
+					arrs = !source.arrs ? [] : (typeof source.arrs === 'function' ? await source.arrs() : source.arrs);
+				} catch (e) { arrs = []; }
+				// On-demand resolution (v4.5.0): the equip-time cache holds
+				// only the MF/DF.TELECOM/DF.GSM/ADF.USIM copies.  A file under
+				// another DF/ADF asks the source to resolve one DF at a time,
+				// deepest first (each resolve is cached per card session); the
+				// same helper serves the capture, so they cannot drift.
+				const resolved = await profilerResolveArrRef(ref, arrs, r.path, source.resolveArr);
+				arrs = resolved.arrs;
+				const got = resolved.got;
+				if (!got.found) {
+					if (res.status === 'pass') res.status = 'error';
+					res.checks.push({ label: 'accessRules', mode: arMode, expected: arExpected, actual: null, ok: false,
+						unresolved: true, missing: [], extra: [] });
+				} else {
+					const exp = arExpected;
+					const missing = arMode === 'contains'
+						? exp.filter(x => !fcpArrRuleSatisfied(x, got.rules))
+						: exp.filter(x => !got.rules.includes(x));
+					const extra = arMode === 'contains' ? [] : got.rules.filter(x => !exp.includes(x));
+					const ok = !missing.length && !extra.length;
+					if (!ok) res.status = 'fail';
+					res.checks.push({ label: 'accessRules', mode: arMode, expected: exp, actual: got.rules, ok: ok,
+						missing: missing, extra: extra });
+				}
 			}
 		}
 	}
@@ -23458,13 +24241,14 @@ function profilerCustomNameForPath(path) {
 // that actually ran. 'Exact FCI' subsumes filetype/size/records; 'exists' is
 // implicit and omitted.
 function profilerResultAspects(res) {
-	const groups = { filetype: [], size: [], records: [], 'Exact FCI': [], 'FCI (custom)': [], contents: [], accessRules: [] };
+	const groups = { filetype: [], size: [], sfi: [], records: [], 'Exact FCI': [], 'FCI (custom)': [], contents: [], accessRules: [] };
 	for (const c of (res.checks || [])) {
 		const l = c.label;
 		if (l === 'fileType') groups.filetype.push(c);
 		else if (l === 'fileSize') groups.size.push(c);
 		else if (l === 'recordLen' || l === 'numRecords') groups.records.push(c);
 		else if (l === 'fci') groups[c.mode === 'custom' ? 'FCI (custom)' : 'Exact FCI'].push(c);
+		else if (l === 'sfi') groups.sfi.push(c);
 		else if (l === 'content' || l.startsWith('content.')) groups.contents.push(c);
 		else if (l === 'accessRules') groups.accessRules.push(c);
 	}
@@ -23475,6 +24259,7 @@ function profilerResultAspects(res) {
 		if (groups.filetype.length) out.push({ key: 'filetype', ok: groups.filetype.every(c => c.ok) });
 		if (groups.size.length) out.push({ key: 'size', ok: groups.size.every(c => c.ok) });
 		if (groups.records.length) out.push({ key: 'records', ok: groups.records.every(c => c.ok) });
+		if (groups.sfi.length) out.push({ key: 'SFI', ok: groups.sfi.every(c => c.ok) });
 	}
 	if (groups['FCI (custom)'].length) out.push({ key: 'FCI (custom)', ok: groups['FCI (custom)'].every(c => c.ok) });
 	if (groups.contents.length) out.push({ key: 'contents', ok: groups.contents.every(c => c.ok) });
@@ -23494,6 +24279,7 @@ function profilerAspectSummary(aspects, marked, tr) {
 	else if (has('filetype')) fcp = tr('filetype');
 	else if (has('records')) fcp = tr('records');
 	else if (has('size')) fcp = tr('size');
+	if (!has('Exact FCI') && has('SFI')) fcp = fcp ? fcp + ', ' + tr('SFI') : tr('SFI');
 	const parts = [];
 	if (fcp) parts.push(fcp);
 	if (has('contents')) parts.push(tr('contents'));
@@ -23589,6 +24375,75 @@ function fcpSfi(v) {
 	return v;
 }
 
+// The rule's `sfi` value from the effective-SFI state: a value, null (not
+// supported) or undefined (unknown - the rule does not check it).
+function profilerSfiRuleValue(sfi) {
+	if (!sfi || sfi.source === 'unknown') return undefined;
+	return sfi.value;
+}
+
+// ---- the effective SFI of a captured FCI (v4.5.0) ------------------------
+// TS 102 221 V18.4.0 §11.1.1.4.8 (p. 98): the '88' DO is the SFI.  A length-1
+// value carries it in b8..b4 (b3..b1 shall be 0); a length-0 DO means "the SFI
+// is not supported for the selected file"; when the DO is absent the SFI is
+// the 5 least significant bits of the FID (§11.1.1.4.8, ISO 7816-4 §5.3.3.1).
+// §8.3 "File referencing" (p. 61) defines the code as a 5-bit value 1..30
+// ("no two files under the same parent shall have the same SFI"); §8.4.3
+// (p. 64) is the use/addressing clause.  A 2G SIM's TS 51 011 file information
+// is not an FCP at all (that interface has no SFI concept), so it reads "not
+// supported" - the decoder finds no data objects.  A changed SFI changes how
+// the EF is addressed by a READ/UPDATE with P1.b8-b4 set (§8.4.3).
+// Returns {value: 'XX'|null, source: 'explicit'|'derived'|'not-supported'|'unknown'}
+// and, for source 'unknown', a `detail` ('not-fcp' / 'no-fid' / 'length' /
+// 'malformed' / 'range' / 'fid-range') with the raw '88' value or body form.
+function fcpSfiEffective(fciHex, path, form) {
+	// The TS 51 011 GSM file information is no FCP (that interface has no SFI
+	// concept): the server reports its form, and a 2G SIM reads "not
+	// supported".  A snapshot stores the form too; an older snapshot without
+	// it falls through to the body check below.
+	if (form === 'gsm') return { value: null, source: 'not-supported' };
+	const dec = fcpDecode(fciHex || '');
+	const items = dec.items || [];
+	// A BER FCP is the '62'/'64' template (the '6F' wrapper unfolds to '62').
+	// Anything else (a bare body, a GSM answer without the form, garbage) has
+	// no DOs to read: unknown, not "not supported".
+	if (!items.length || (dec.template !== '62' && dec.template !== '64'))
+		return { value: null, source: 'unknown', detail: 'not-fcp',
+			body: String(dec.template || String(fciHex || '').slice(0, 4)).toUpperCase() };
+	const top = key => items.find(it => it.key === key && it.key.indexOf('/') < 0);
+	const sfi = top('88');
+	if (sfi) {
+		const v = String(sfi.value || '');
+		// exactly TS 102 221 §11.1.1.4.8's length 0: "the SFI is not supported
+		// for the selected file"
+		if (v === '') return { value: null, source: 'not-supported' };
+		const n = parseInt(v, 16);
+		if (v.length === 2 && (n & 0x07) === 0 && (n >> 3) >= 1 && (n >> 3) <= 30)
+			return { value: (n >> 3).toString(16).toUpperCase().padStart(2, '0'),
+				source: 'explicit' };
+		// a malformed value, a length > 1 or an out-of-range code (0/31,
+		// §8.3) is unknown - not "not supported" (it must not pass a null
+		// expectation).  Name the actual cause for the report.
+		const detail = v.length !== 2 ? 'length'
+			: ((n & 0x07) !== 0 ? 'malformed' : 'range');
+		return { value: null, source: 'unknown', detail: detail, raw: v };
+	}
+	// no '88': the effective SFI is FID & 0x1F, from the FCI's '83' else the
+	// rule path's last 4-hex segment
+	const fidItem = top('83');
+	let fid = fidItem ? String(fidItem.value || '').toUpperCase() : '';
+	if (!/^[0-9A-F]{4}$/.test(fid)) {
+		const seg = String(path || '').toUpperCase().split('/').pop() || '';
+		if (/^[0-9A-F]{4}$/.test(seg)) fid = seg;
+	}
+	if (!fid) return { value: null, source: 'unknown', detail: 'no-fid' };
+	const n = parseInt(fid, 16) & 0x1F;
+	// §8.3: the code is 1..30; 0 / 31 cannot name a file
+	if (n >= 1 && n <= 30)
+		return { value: n.toString(16).toUpperCase().padStart(2, '0'), source: 'derived' };
+	return { value: null, source: 'unknown', detail: 'fid-range', raw: fid };
+}
+
 // TS 102 221 11.1.1.4.10 / 9.5.2: PS template DO 'C6' = PS_DO ('90') + optional
 // usage qualifier ('95') + key reference ('83', repeatable).  The PS_DO is a
 // bitmap over the key references in order, MSB first (b8 = the first '83'); a
@@ -23679,16 +24534,52 @@ function fcpWithoutArrRef(hex) {
 // Returns {found, rules}: found = at least one referenced record exists;
 // rules = the decoded rule lines (empty when nothing resolves - the caller
 // stays silent, v3.24.0; v3.25.0 walk-up fix).
-function fcpArrRules(ref, arrs, path) {
-	if (!ref || !arrs || !arrs.length) return { found: false, rules: [] };
-	// the file's DF chain, own DF first: MF/7F20/6F07 -> ['MF/7F20', 'MF'];
-	// ADF.USIM/6F07 -> ['ADF.USIM', 'MF']
+// The file's DF chain, own DF first, canonicalised: MF/7F20/6F07 ->
+// ['MF/7F20', 'MF']; ADF.USIM/6F07 -> ['ADF.USIM', 'MF'];
+// A0000000871002/6F07 -> ['ADF.USIM', 'MF'] (the AID folds onto its symbolic
+// name, EF_ADF_RIDS).  fcpArrRules, the on-demand resolver and the capture
+// share it (v4.5.0 fix).
+function profilerDfChain(path) {
 	const segs = ((path || '').toUpperCase().split('/')).filter(s => s);
 	const fileDf = segs.slice(0, -1);
 	const chain = [];
-	for (let i = fileDf.length; i > 0; i--) chain.push(fileDf.slice(0, i).join('/'));
+	for (let i = fileDf.length; i > 0; i--)
+		chain.push(profilerCanonPath(fileDf.slice(0, i).join('/')));
 	if (!chain.includes('MF')) chain.push('MF');
-	const dfOf = a => String(a.path || '').toUpperCase().split('/').slice(0, -1).join('/');
+	return chain;
+}
+
+// Resolve an FCP '8B' reference against the ARR copies, walking the file's
+// DF chain deepest-first through the on-demand resolver on a miss (v4.5.0).
+// Shared by the capture and the check so they cannot drift.  Returns
+// {got, arrs} with the resolved copies merged into `arrs`.
+async function profilerResolveArrRef(ref, arrs, path, resolveArr) {
+	const list = (arrs || []).slice();
+	let got = fcpArrRules(ref, list, path);
+	if (got.found || typeof resolveArr !== 'function') return { got: got, arrs: list };
+	for (const df of profilerDfChain(path)) {
+		let copy = null;
+		try { copy = await resolveArr(df); } catch (e) { copy = null; }
+		if (!copy) continue;
+		if (!list.some(a => profilerCanonPath(String(a.path || '').toUpperCase()) ===
+				profilerCanonPath(String(copy.path || '').toUpperCase())))
+			list.push(copy);
+		got = fcpArrRules(ref, list, path);
+		if (got.found) break;
+	}
+	return { got: got, arrs: list };
+}
+
+function fcpArrRules(ref, arrs, path) {
+	if (!ref || !arrs || !arrs.length)
+		return { found: false, rules: [], reason: 'no copy' };
+	const chain = profilerDfChain(path);
+	// both sides are canonical: the equip-time cache labels an ADF copy
+	// 'ADF.USIM/6F06' while a card-tree rule path is AID-rooted, and a
+	// snapshot's copies are AID-rooted while a symbolic rule path is not
+	// (v4.5.0 fix - every caller benefits)
+	const dfOf = a => profilerCanonPath(
+		String(a.path || '').toUpperCase().split('/').slice(0, -1).join('/'));
 	const pickAt = (df, fid) => arrs.find(a =>
 		String(a.fid || '').toUpperCase() === fid && dfOf(a) === df) || null;
 	const pick = fid => {
@@ -23703,10 +24594,14 @@ function fcpArrRules(ref, arrs, path) {
 	};
 	const out = [];
 	let found = false;
+	let sawCopy = false;
+	let sawRecord = false;
 	const add = (label, fid, record, arrOverride) => {
 		const arr = arrOverride !== undefined ? arrOverride : pick(fid);
+		if (arr) sawCopy = true;
 		const recs = (arr && arr.records) || [];
 		if (!(record >= 1) || record > recs.length) return false;
+		sawRecord = true;
 		found = true;
 		const dec = efDecArr(efBytes(recs[record - 1] || ''));
 		for (const rule of ((dec && dec.rules) || [])) {
@@ -23725,7 +24620,63 @@ function fcpArrRules(ref, arrs, path) {
 	} else {
 		add('', ref.fid, ref.record);
 	}
-	return { found: found, rules: out };
+	// The failure kinds an unresolved capture reports (v4.5.0): no copy to
+	// resolve against, a referenced record that is out of range, or a record
+	// that decodes to no rules.
+	return { found: found, rules: out,
+		reason: found ? '' : (sawRecord ? 'no rules' : (sawCopy ? 'record out of range' : 'no copy')) };
+}
+
+// ---- the access-rules capture (v4.5.0) ------------------------------------
+// The AM bits a "read/write only" capture keeps: READ/SEARCH 0x01,
+// UPDATE/ERASE 0x02 and WRITE/APPEND 0x04 (ISO 7816-4 Table 23; TS 102 221
+// Annex E.3 - the same bits efArrAmLabel names).  A combined mask keeps the
+// whole line (the per-operation matcher handles it); the RESIZE/INCREASE
+// command forms and unparsable lines carry no READ/UPDATE bit and are dropped.
+const PROFILER_ARR_RW_AM = 0x01 | 0x02 | 0x04;
+
+// The raw '8B' value of an FCP (null when the FCI has no 8B) - a malformed
+// value has no parseable reference but is still an 8B (v4.5.0).
+function profilerArrRefRaw(fciHex) {
+	const dec = fcpDecode(fciHex || '');
+	const item = (dec.items || []).find(it => it.key === '8B' && it.key.indexOf('/') < 0);
+	return item ? String(item.value || '').toUpperCase() : null;
+}
+
+function profilerArrRuleIsRw(line) {
+	const m = fcpArrRuleParse(line);
+	if (m.raw !== undefined) return false;
+	const ops = fcpArrRuleOps(m);
+	if (!ops || !ops.length) return false;
+	return ops.some(op => op.bit !== undefined && (op.bit & PROFILER_ARR_RW_AM));
+}
+
+// The access-rules block of a captured rule.  `mode` (the scan dialog's
+// selector, v4.5.0): 'full' = every decoded line, exact (the v3.25.0
+// behaviour); 'rw' = the READ/UPDATE/WRITE lines only, 'contains'; 'none' =
+// no block.  An 8B that does not resolve becomes an unresolved block (empty
+// expected + ref/reason) instead of being silently dropped, so the check can
+// report it as unverifiable.
+function profilerArrCapture(fciHex, arrs, path, mode) {
+	if (mode === 'none') return null;
+	const raw = profilerArrRefRaw(fciHex);
+	if (raw === null) return null;                 // no 8B: no block
+	const ref = fcpArrRefFromFci(fciHex);
+	if (!ref) return { expected: [], unresolved: true, ref: raw, reason: 'malformed' };
+	const got = fcpArrRules(ref, arrs || [], path);
+	if (!got.found)
+		return { expected: [], unresolved: true, ref: raw,
+			reason: got.reason || 'no copy' };
+	let lines = (got.rules || []).slice();
+	if (mode === 'rw') {
+		lines = lines.filter(profilerArrRuleIsRw);
+		// resolved but not a single READ/UPDATE/WRITE rule: nothing to check
+		if (!lines.length) return null;
+	}
+	if (!lines.length)
+		return { expected: [], unresolved: true, ref: raw, reason: 'no rules' };
+	return mode === 'rw' ? { expected: lines, mode: 'contains' }
+		: { expected: lines };
 }
 
 // ---- structured access-rule editing (v3.25.0 review) -----------------------
@@ -24252,7 +25203,9 @@ function profilerAccessRulesDiffHtml(c) {
 	}
 	if (c.unresolved) {
 		html += '<div class="text-xs text-yellow-600 mt-0.5">' +
-			esc(t('the EF.ARR reference could not be resolved (no cached EF.ARR or the record is out of range)')) + '</div>';
+			esc(t('the EF.ARR reference could not be resolved') +
+				(c.unresolvedRef ? ' (' + c.unresolvedRef + ')' : '') + ': ' +
+				profilerArrReasonText(c.unresolvedReason)) + '</div>';
 		return html + '</div>';
 	}
 	if (!c.actual) {
@@ -24301,6 +25254,31 @@ function profilerFciDosDiffHtml(c) {
 	return html + '</div>';
 }
 
+// The reason an effective SFI could not be determined (v4.5.0): name the
+// actual cause and show the raw '88' value (or the body form) instead of the
+// old one-size "neither an SFI nor a FID" (which was wrong for a malformed or
+// out-of-range '88').
+function profilerSfiUnknownText(c) {
+	const raw = c.raw
+		? ' (' + (c.detail === 'fid-range' ? 'FID ' : '88 ') + esc(c.raw) + ')'
+		: '';
+	switch (c.detail) {
+		case 'not-fcp':
+			return t('the FCI response is not an FCP template')
+				+ (c.body ? ' (0x' + esc(c.body) + ')' : '');
+		case 'length':
+			return t('the SFI data object has a length over 1 byte') + raw;
+		case 'malformed':
+			return t('the SFI data object is malformed (b3..b1 are not zero)') + raw;
+		case 'range':
+			return t('the SFI value is out of range (1..30)') + raw;
+		case 'fid-range':
+			return t('the FID does not give an SFI (its low 5 bits are 0 or 31)') + raw;
+		default:
+			return t('the FCI has neither an SFI nor a FID');
+	}
+}
+
 function profilerRenderReport(results, labels) {
 	const expLabel = profilerLabelText(labels, 'expected');
 	const actLabel = profilerLabelText(labels, 'actual');
@@ -24326,6 +25304,20 @@ function profilerRenderReport(results, labels) {
 				html += '<div class="text-xs text-red-600 mt-1">' + esc(t('extra file')) + '</div>';
 			} else if (c.label === 'accessRules') {
 				html += profilerAccessRulesDiffHtml(c);
+			} else if (c.label === 'sfi') {
+				const disp = v => (v === null || v === undefined) ? t('not supported') : String(v);
+				const cls = c.unverifiable ? 'text-yellow-600' : 'text-red-600';
+				const src = c.source === 'derived' ? t('derived from the FID')
+					: (c.source === 'explicit' ? t('explicit') : '');
+				// an unverifiable check keeps the expectation (the rule's key)
+				// and its source visible, and names the actual cause (v4.5.0)
+				html += '<div class="text-xs ' + cls + ' mt-1">' + esc(t('SFI')) + ': ' +
+					(c.unverifiable
+						? profilerSfiUnknownText(c) + ' \u2014 ' + esc(expLabel)
+							+ ' <b>' + esc(disp(c.expected)) + '</b> (' + esc(t('source'))
+							+ ': ' + esc(t('unknown')) + ')'
+						: esc(expLabel) + ' <b>' + esc(disp(c.expected)) + '</b>, ' + esc(actLabel) + ' <b>' + esc(disp(c.actual)) + '</b>' + (src ? ' (' + esc(src) + ')' : '')) +
+					'</div>';
 			} else if (c.label === 'fci' && c.mode === 'custom') {
 				html += profilerFciDosDiffHtml(c);
 			} else if (profilerRawDataCheck(c)) {
@@ -29557,6 +30549,66 @@ const LANG_RU = {
 	'matching records': 'совпадающие записи',
 	'of': 'из',
 	'None': 'Нет',
+	'Filetype + size + SFI (FCP)': 'Тип файла + размер + SFI (FCP)',
+	'SFI (2 hex)': 'SFI (2 hex)',
+	'not checked': 'не проверяется',
+	'not supported': 'не поддерживается',
+	'SFI': 'SFI',
+	'derived from the FID': 'вычислен из FID',
+	'explicit': 'явно',
+	'the FCI has neither an SFI nor a FID': 'в FCI нет ни SFI, ни FID',
+	'the FCI response is not an FCP template': 'ответ FCI не является шаблоном FCP',
+	'the SFI data object has a length over 1 byte': 'длина объекта данных SFI больше 1 байта',
+	'the SFI data object is malformed (b3..b1 are not zero)': 'объект данных SFI некорректен (b3..b1 не равны нулю)',
+	'the SFI value is out of range (1..30)': 'значение SFI вне диапазона (1..30)',
+	'the FID does not give an SFI (its low 5 bits are 0 or 31)': 'FID не даёт SFI (его младшие 5 бит равны 0 или 31)',
+	'source': 'источник',
+	'The SFI must be 01..1E (1..30)': 'SFI должен быть 01..1E (1..30)',
+	'SFI could not be determined': 'SFI не удалось определить',
+	'Access rules to capture': 'Правила доступа для захвата',
+	'Profile creation report': 'Отчёт о создании профиля',
+	'The report lists what the scan could and could not verify. A broken access reference means the FCP\'s 8B security attribute could not be resolved, so the file\'s access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.': 'Отчёт показывает, что сканирование смогло и что не смогло проверить. Нерабочая ссылка доступа означает, что атрибут безопасности 8B в FCP не удалось разрешить, поэтому политика доступа файла не входит в профиль; проверка сервисов перечисляет файлы включённых сервисов, которые сканирование не нашло.',
+	'Source: card': 'Источник: карта',
+	'Source: snapshot': 'Источник: снимок',
+	'Rules created': 'Создано правил',
+	'Files visited': 'Файлов просмотрено',
+	'Absent (SELECT failed)': 'Отсутствуют (SELECT не прошёл)',
+	'Contents captured': 'Содержимое захвачено',
+	'Access rules captured': 'Правила доступа захвачены',
+	'exact': 'точно',
+	'contains': 'содержит',
+	'No EF.ARR reference': 'Нет ссылки EF.ARR',
+	'Unreadable files': 'Нечитаемые файлы',
+	'Broken access references': 'Нерабочие ссылки доступа',
+	'Unresolved EF.ARR references': 'Неразрешённые ссылки EF.ARR',
+	'Service tables read': 'Прочитано служебных таблиц',
+	'Missing files for enabled services': 'Отсутствуют файлы для включённых сервисов',
+	'The services check failed': 'Проверка сервисов завершилась ошибкой',
+	'Extra files:': 'Лишние файлы:',
+	'Extra files on the card, not required to be absent': 'Лишние файлы на карте: их отсутствие не требуется',
+	'The file set could not be checked': 'Не удалось проверить набор файлов',
+	'Checking the file set:': 'Проверка набора файлов:',
+	'Selected': 'Выбрано',
+	'Contents:': 'Содержимое:',
+	'Access rules:': 'Правила доступа:',
+	'Changed': 'Изменено',
+	'Select this rule': 'Выбрать это правило',
+	'Only hex digits 0-9 and A-F are allowed': 'Допустимы только hex-цифры 0–9 и A–F',
+	'Unchecked services': 'Непроверяемые сервисы',
+	'No problems found': 'Проблем не найдено',
+	'not captured in the snapshot': 'не захвачено в снимке',
+	'No service table was captured - the services check was skipped': 'Служебные таблицы не захвачены — проверка сервисов пропущена',
+	'Open the editor': 'Открыть редактор',
+	'Discard': 'Отбросить',
+	'Discard this profile?': 'Отбросить этот профиль?',
+	'The scan results are not saved.': 'Результаты сканирования не сохраняются.',
+	'All decoded rules (exact)': 'Все декодированные правила (точно)',
+	'Read/write only (contains)': 'Только чтение/запись (содержит)',
+	'The EF.ARR reference did not resolve when the profile was captured': 'Ссылка EF.ARR не разрешилась при создании профиля',
+	'malformed reference': 'некорректная ссылка',
+	'no EF.ARR copy': 'нет копии EF.ARR',
+	'record out of range': 'запись вне диапазона',
+	'no decodable rules': 'нет декодируемых правил',
 	'Exact': 'Точное',
 	'Check': 'Проверять',
 	'Access rules': 'Правила доступа',
@@ -29568,7 +30620,7 @@ const LANG_RU = {
 	'Compared per operation; other card rules are ignored': 'Сравнение по операциям; остальные правила карты игнорируются',
 	'Ignore the EF.ARR reference in the exact FCI': 'Игнорировать ссылку на EF.ARR в точном FCI',
 	'the FCI has no EF.ARR reference': 'в FCI нет ссылки на EF.ARR',
-	'the EF.ARR reference could not be resolved (no cached EF.ARR or the record is out of range)': 'ссылку на EF.ARR не удалось разрешить (нет кэша EF.ARR или запись вне диапазона)',
+	'the EF.ARR reference could not be resolved': 'ссылку на EF.ARR не удалось разрешить',
 	'Captured when the profile is created from a card or a snapshot': 'Заполняется при создании профиля с карты или из снимка',
 	'EF.ARR reference ignored (verified by the access-rules check)': 'Ссылка на EF.ARR игнорируется (проверяется по правилам доступа)',
 	'rule': 'правило',
@@ -30166,6 +31218,9 @@ function refreshDynamicI18n() {
 		else if (profilerView === 'results') profilerRenderResultsView();
 		else if (profilerView === 'snapshot') profilerRenderSnapshotData();
 	}
+	// The creation report is dynamic and translatePage just reset its title
+	// (no data-l10n carries the profile name): re-render it, name included.
+	if (typeof _profilerCreate !== 'undefined' && _profilerCreate) profilerCreateRender();
 	// the custom-files list is built with t() strings at render time
 	if (isViewVisible('pysim-cf-panel')) pysimCustomRender();
 	if (isViewVisible('profiler-scan-modal')) profilerScanRefreshOptions();
