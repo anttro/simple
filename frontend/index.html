@@ -22067,9 +22067,9 @@ function profilerCollectRuleStats(stats, rule) {
 		stats.arrUnresolved.push({ path: rule.path, ref: ar.ref || '',
 			reason: ar.reason || '' });
 	} else if (ar && (ar.expected || []).length) {
+		// One capture mode per scan, so every block has the same match mode;
+		// the report names it in the source line and shows the count here.
 		stats.withAccess += 1;
-		if (ar.mode === 'contains') stats.accessContains += 1;
-		else stats.accessExact += 1;
 	}
 	if (profilerArrRefRaw(rule.fciHex) === null) stats.noArrRef += 1;
 	// An unknown effective SFI is stored as undefined (not checked) - correct,
@@ -22102,7 +22102,7 @@ function profilerScanStats(sourceKind, fciMode, arrMode) {
 		fciMode: fciMode || 'type_size',
 		arrMode: arrMode || 'full',
 		visited: 0, created: 0, absent: 0,
-		withContents: 0, withAccess: 0, accessExact: 0, accessContains: 0,
+		withContents: 0, withAccess: 0,
 		noArrRef: 0,
 		arrUnresolved: [],
 		sfiUnknown: [],
@@ -22607,10 +22607,9 @@ function profilerCreateSummaryHtml(stats) {
 	const row = (label, value) => '<div class="flex gap-2">'
 		+ '<span class="w-64 shrink-0 text-gray-500 dark:text-slate-400">' + esc(label) + '</span>'
 		+ '<span class="font-mono text-gray-700 dark:text-slate-300">' + esc(String(value)) + '</span></div>';
-	let access = String(stats.withAccess || 0);
-	if (stats.accessExact || stats.accessContains)
-		access += ' (' + t('exact') + ' ' + (stats.accessExact || 0) + ', '
-			+ t('contains') + ' ' + (stats.accessContains || 0) + ')';
+	// The split by match mode is pointless here: the scan applies one mode to
+	// every rule and the report's source line already names it.
+	const access = String(stats.withAccess || 0);
 	let html = '<div class="text-xs leading-snug">';
 	html += row(t('Rules created'), stats.created || 0);
 	html += row(t('Files visited'), stats.visited || 0);
@@ -30901,8 +30900,6 @@ const LANG_RU = {
 	'Absent (SELECT failed)': 'Отсутствуют (SELECT не прошёл)',
 	'Contents captured': 'Содержимое захвачено',
 	'Access rules captured': 'Правила доступа захвачены',
-	'exact': 'точно',
-	'contains': 'содержит',
 	'No EF.ARR reference': 'Нет ссылки EF.ARR',
 	'Unreadable files': 'Нечитаемые файлы',
 	'Broken access references': 'Нерабочие ссылки доступа',

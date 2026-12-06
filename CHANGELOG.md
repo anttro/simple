@@ -45,6 +45,11 @@ every change carries a descriptive commit message.
 - The profile-creation report's four issue blocks moved into the shared
   `profilerIssueBlocksHtml(health)` renderer; the creation report's output is
   unchanged and the check's health block lists the same markup.
+- **Access rules captured** in the creation report shows the count only.  The
+  scan applies one access-rules mode to every generated profile, so the
+  exact/contains split could only ever name one mode twice (and read badly in
+  RU: «точно 108, содержит 0»); the report's source line already names the
+  chosen mode and the summary just counts the blocks.
 
 ### Fixed
 

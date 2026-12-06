@@ -2534,14 +2534,12 @@ test('the snapshot scan counts access rules and unresolved references', async ()
 	assert.strictEqual(scan.stats.created, 5);
 	assert.strictEqual(scan.stats.withContents, 5);
 	assert.strictEqual(scan.stats.withAccess, 2);
-	assert.strictEqual(scan.stats.accessExact, 2);
-	assert.strictEqual(scan.stats.accessContains, 0);
 	assert.deepStrictEqual(scan.stats.arrUnresolved.map(x => x.path), ['MF/7F20/6F09']);
 	assert.strictEqual(scan.stats.arrUnresolved[0].reason, 'record out of range');
 	assert.strictEqual(scan.stats.noArrRef, 2);   // EF.ARR and EF.D
 	scan = await profilerScanSnapshot(snap, new Set(), new Set(), 'type_size', new Set(), null, 'rw');
-	assert.strictEqual(scan.stats.accessContains, 2);
-	assert.strictEqual(scan.stats.accessExact, 0);
+	assert.strictEqual(scan.stats.withAccess, 2);
+	assert.strictEqual(scan.rules.filter(r => r.accessRules && r.accessRules.mode === 'contains').length, 2);
 	// an uncaptured content is unreadable; an ignored one is not
 	const noContent = { files: [
 		{ path: 'MF/7F20/6F07', name: 'EF.A', fileType: 'transparent', content: null },
@@ -2556,7 +2554,7 @@ test('the creation report summary counts the scan and its services', () => {
 	global.t = s => s;
 	try {
 		const stats = { created: 3, visited: 4, absent: 1, withContents: 2,
-			withAccess: 2, accessExact: 1, accessContains: 1, noArrRef: 1,
+			withAccess: 2, noArrRef: 1,
 			unreadable: [{}, {}], arrUnresolved: [{}],
 			services: { tables: 2, missing: [{}, {}, {}], unchecked: [{}] } };
 		const html = profilerCreateSummaryHtml(stats);
@@ -2564,8 +2562,7 @@ test('the creation report summary counts the scan and its services', () => {
 		assert.ok(html.includes('Files visited') && html.includes('>4<'), html);
 		assert.ok(html.includes('Absent (SELECT failed)') && html.includes('>1<'), html);
 		assert.ok(html.includes('Contents captured') && html.includes('>2<'), html);
-		assert.ok(html.includes('Access rules captured')
-			&& html.includes('>2 (exact 1, contains 1)<'), html);
+		assert.ok(html.includes('Access rules captured') && html.includes('>2<'), html);
 		assert.ok(html.includes('No EF.ARR reference'), html);
 		assert.ok(html.includes('Unreadable files') && html.includes('>2<'), html);
 		assert.ok(html.includes('Unresolved EF.ARR references'), html);
