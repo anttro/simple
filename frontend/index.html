@@ -1937,7 +1937,7 @@
 					<option value="exact" data-l10n="Exact FCI">Exact FCI</option>
 					<option value="custom" data-l10n="Custom (per data object)">Custom (per data object)</option>
 				</select>
-				<label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="Access rules to capture">Access rules to capture</label>
+				<label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="Access rules (ARR) check">Access rules (ARR) check</label>
 				<select id="profiler-scan-arr-mode" class="w-full border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800 mb-3">
 					<option value="full" selected data-l10n="All decoded rules (exact)">All decoded rules (exact)</option>
 					<option value="rw" data-l10n="Read/write only (contains)">Read/write only (contains)</option>
@@ -22514,7 +22514,7 @@ function profilerCreateRender() {
 			(pending.sourceKind === 'snapshot' ? t('Source: snapshot') : t('Source: card'))
 			+ (pending.sourceLabel ? ' ' + pending.sourceLabel : '')
 			+ ' \u00b7 ' + t('FCP/FCI check') + ': ' + t(fci)
-			+ ' \u00b7 ' + t('Access rules to capture') + ': ' + t(arr);
+			+ ' \u00b7 ' + t('Access rules (ARR) check') + ': ' + t(arr);
 	}
 	if (summaryEl) summaryEl.innerHTML = profilerCreateSummaryHtml(pending.stats);
 	if (listsEl) listsEl.innerHTML = profilerCreateListsHtml(pending.stats);
@@ -30565,7 +30565,7 @@ const LANG_RU = {
 	'source': 'источник',
 	'The SFI must be 01..1E (1..30)': 'SFI должен быть 01..1E (1..30)',
 	'SFI could not be determined': 'SFI не удалось определить',
-	'Access rules to capture': 'Правила доступа для захвата',
+	'Access rules (ARR) check': 'Проверка правил доступа (ARR)',
 	'Profile creation report': 'Отчёт о создании профиля',
 	'The report lists what the scan could and could not verify. A broken access reference means the FCP\'s 8B security attribute could not be resolved, so the file\'s access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.': 'Отчёт показывает, что сканирование смогло и что не смогло проверить. Нерабочая ссылка доступа означает, что атрибут безопасности 8B в FCP не удалось разрешить, поэтому политика доступа файла не входит в профиль; проверка сервисов перечисляет файлы включённых сервисов, которые сканирование не нашло.',
 	'Source: card': 'Источник: карта',
@@ -30603,7 +30603,7 @@ const LANG_RU = {
 	'Discard this profile?': 'Отбросить этот профиль?',
 	'The scan results are not saved.': 'Результаты сканирования не сохраняются.',
 	'All decoded rules (exact)': 'Все декодированные правила (точно)',
-	'Read/write only (contains)': 'Только чтение/запись (содержит)',
+	'Read/write only (contains)': 'Только правила чтения/записи',
 	'The EF.ARR reference did not resolve when the profile was captured': 'Ссылка EF.ARR не разрешилась при создании профиля',
 	'malformed reference': 'некорректная ссылка',
 	'no EF.ARR copy': 'нет копии EF.ARR',

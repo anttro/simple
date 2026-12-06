@@ -139,6 +139,10 @@ every change carries a descriptive commit message.
 
 ### Changed
 
+- The scan dialog's wording is consistent and tighter: the access-rules
+  selector is **Access rules (ARR) check** (RU «Проверка правил доступа
+  (ARR)»), matching the **FCP/FCI check** selector, and its read/write mode
+  reads «Только правила чтения/записи» in the RU UI.
 - The scan dialog's FCP/FCI selector offers the fifth mode and the new
   access-rules selector; the docs (`docs/api.md`, the help's §6.7) describe
   the endpoint, the SFI states and the unresolved capture.  `docs/api.md`
