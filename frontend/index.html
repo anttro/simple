@@ -1234,6 +1234,7 @@
 			<div id="profiler-summary" class="mb-2 text-sm"></div>
 			<div id="profiler-report"></div>
 			<div id="profiler-extra-files"></div>
+			<div id="profiler-health"></div>
 		</div>
 		<div id="profiler-snapshot" class="hidden">
 			<div class="flex flex-wrap gap-2 items-center mb-3">
@@ -1957,12 +1958,13 @@
 		<div class="bg-white dark:bg-slate-800 rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[85vh] overflow-auto">
 			<h3 id="profiler-create-title" class="text-lg font-semibold mb-1 text-gray-800 dark:text-slate-200" data-l10n="Profile creation report">Profile creation report</h3>
 			<div id="profiler-create-source" class="text-xs text-gray-500 dark:text-slate-400 mb-3"></div>
-			<div class="text-xs text-gray-500 dark:text-slate-400 mb-3" data-l10n="The report lists what the scan could and could not verify. A broken access reference means the FCP's 8B security attribute could not be resolved, so the file's access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.">The report lists what the scan could and could not verify. A broken access reference means the FCP's 8B security attribute could not be resolved, so the file's access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.</div>
+			<div id="profiler-create-intro" class="text-xs text-gray-500 dark:text-slate-400 mb-3" data-l10n="The report lists what the scan could and could not verify. A broken access reference means the FCP's 8B security attribute could not be resolved, so the file's access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.">The report lists what the scan could and could not verify. A broken access reference means the FCP's 8B security attribute could not be resolved, so the file's access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.</div>
 			<div id="profiler-create-summary" class="mb-3"></div>
 			<div id="profiler-create-lists"></div>
 			<div class="flex gap-2 justify-end mt-4">
-				<button onclick="profilerCreateDiscard()" class="px-3 py-1.5 text-xs rounded bg-red-600 text-white hover:bg-red-700" data-l10n="Discard">Discard</button>
-				<button onclick="profilerCreateOpenEditor()" class="px-4 py-1.5 text-xs rounded bg-blue-600 text-white hover:bg-blue-700" data-l10n="Open the editor">Open the editor</button>
+				<button id="profiler-create-close-btn" onclick="profilerCreateClose()" class="hidden px-3 py-1.5 text-xs rounded border border-gray-300 dark:border-slate-600 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-300" data-l10n="Close">Close</button>
+				<button id="profiler-create-discard-btn" onclick="profilerCreateDiscard()" class="px-3 py-1.5 text-xs rounded bg-red-600 text-white hover:bg-red-700" data-l10n="Discard">Discard</button>
+				<button id="profiler-create-open-btn" onclick="profilerCreateOpenEditor()" class="px-4 py-1.5 text-xs rounded bg-blue-600 text-white hover:bg-blue-700" data-l10n="Open the editor">Open the editor</button>
 			</div>
 		</div>
 	</div>
@@ -2058,7 +2060,7 @@
 // ===== Version =====
 // Single source of truth for the PWA version: shown in the header and used
 // by the server version check in pysimConnect().
-const SIMPLE_VERSION = '4.5.0';
+const SIMPLE_VERSION = '4.6.0';
 document.getElementById('app-version').textContent = 'v' + SIMPLE_VERSION;
 
 // ===== view history (the browser Back/Forward buttons) =====
@@ -21575,6 +21577,7 @@ let _profilerBulkMsg = '';          // the last bulk action's changed/skipped li
 let _profilerSfiMsg = {};           // per-rule transient SFI hint KEY (translated at render)
 let profilerResults = null;
 let profilerRunInfo = null;      // the extra-file report of the last profile check
+let profilerHealth = null;      // the informational card-health block of the last check
 let profilerResultsLabels = null;
 let profilerResultsHeader = null;
 let profilerMismatchOnly = false;
@@ -21998,6 +22001,9 @@ async function profilerScanStart() {
 			// not already the list (the scan starts there)
 			if (profilerView !== 'list') profilerSetView('list');
 			filesSwitchSubtab('snapshots');
+			// The snapshot is already saved: the report that follows is purely
+			// informational and its only button is Close (v4.6.0).
+			await profilerCreateSnapshotOpen(snapshot, scan.stats);
 		} else {
 			const scan = await profilerScanCard(ignoreFids, ignoreNames, fciMode, onProgress, maskFids, undefined, undefined, arrMode);
 			const profile = { id: profilerNewId(), name: name, created: new Date().toISOString(), rules: scan.rules };
@@ -22188,7 +22194,9 @@ async function profilerWalkFileSet(onProgress) {
 			throw new Error(sel.error);          // the card went away mid-walk
 		if (sel && sel.exists === true)
 			present.push({ path: files[i].path,
-				name: (files[i].child && files[i].child.name) || sel.name || null });
+				name: (files[i].child && files[i].child.name) || sel.name || null,
+				fci_hex: sel.fci_hex || null,
+				fci_form: sel.fci_form || null });
 	}
 	return present;
 }
@@ -22208,7 +22216,7 @@ async function profilerScanCard(ignoreFids, ignoreNames, fciMode, onProgress, ma
 		const entry = files[i];
 		if (onProgress) onProgress(i + 1, total, entry.path);
 		const rule = mode === 'snapshot'
-			? await profilerBuildSnapshotFile(entry.path, entry.child, timing)
+			? await profilerBuildSnapshotFile(entry.path, entry.child, timing, stats)
 			: await profilerBuildFileRule(entry.path, entry.child, ignoreFids, ignoreNames, fciMode, maskFids, arrMode, stats);
 		if (!rule) { stats.absent += 1; continue; }
 		rules.push(rule);
@@ -22492,32 +22500,103 @@ async function profilerCreateOpen(profile, stats, sourceKind, sourceLabel, snaps
 		stats.services = { tables: 0, missing: [], unchecked: [],
 			error: (e && e.message) ? e.message : String(e) };
 	}
-	_profilerCreate = { profile: profile, stats: stats,
+	_profilerCreate = { profile: profile, stats: stats, mode: 'profile',
 		sourceKind: sourceKind, sourceLabel: sourceLabel || '' };
 	profilerCreateRender();
 	const modal = document.getElementById('profiler-create-modal');
 	if (modal) modal.classList.remove('hidden');
 }
 
+// Open the informational report of a finished snapshot capture.  The snapshot
+// is already saved; the report only shows what the capture could not verify.
+async function profilerCreateSnapshotOpen(snapshot, stats) {
+	// A snapshot stores the raw FCIs, not access-rules blocks, so the
+	// capture's own check lists the '8B' references the captured EF.ARR copies
+	// cannot resolve (the same resolver the profile check uses).  For a
+	// snapshot the capture's `stats.arrUnresolved` is empty (snapshot files
+	// carry no access blocks), so the dedupe is currently vacuous; the safety
+	// net stays in case a snapshot scan ever collects unresolved references.
+	stats.arrUnresolved = stats.arrUnresolved || [];
+	try {
+		const refs = await profilerHealthArrRefs(
+			((snapshot && snapshot.files) || []).map(f => ({ path: f.path, fciHex: f.fciHex || null })),
+			profilerSnapshotArr(snapshot || {}));
+		const seen = new Set(stats.arrUnresolved.map(x => profilerCanonPath(x.path)));
+		for (const r of refs) {
+			const k = profilerCanonPath(r.path);
+			if (seen.has(k)) continue;
+			seen.add(k);
+			stats.arrUnresolved.push(r);
+		}
+	} catch (e) { /* informational: a failed resolution adds nothing */ }
+	try {
+		stats.services = await profilerCreationServices(stats, 'snapshot', snapshot);
+	} catch (e) {
+		stats.services = { tables: 0, missing: [], unchecked: [],
+			error: (e && e.message) ? e.message : String(e) };
+	}
+	_profilerCreate = { profile: { name: (snapshot && snapshot.name) || '' },
+		stats: stats, mode: 'snapshot', sourceKind: 'card',
+		sourceLabel: (snapshot && snapshot.iccid) || '' };
+	profilerCreateRender();
+	const modal = document.getElementById('profiler-create-modal');
+	if (modal) modal.classList.remove('hidden');
+}
+
+// The snapshot report's intro - the same issues, explained for a capture that
+// is already saved and has no profile/editor decision.
+const PROFILER_CREATE_SNAPSHOT_INTRO = 'The snapshot is already saved. The report lists what the capture could and could not verify: the files whose contents could not be read, the files whose FCP 8B security attribute could not be resolved against the captured EF.ARR (their access policy cannot be verified later), and the files of the services the card itself declares as enabled that the capture did not find. The issues are informational - they do not stop the snapshot.';
+const PROFILER_CREATE_PROFILE_INTRO = 'The report lists what the scan could and could not verify. A broken access reference means the FCP\'s 8B security attribute could not be resolved, so the file\'s access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.';
+
 function profilerCreateRender() {
 	if (!_profilerCreate) return;
 	const pending = _profilerCreate;
+	const snapshotMode = pending.mode === 'snapshot';
 	const titleEl = document.getElementById('profiler-create-title');
 	const sourceEl = document.getElementById('profiler-create-source');
+	const introEl = document.getElementById('profiler-create-intro');
 	const summaryEl = document.getElementById('profiler-create-summary');
 	const listsEl = document.getElementById('profiler-create-lists');
-	if (titleEl) titleEl.textContent = t('Profile creation report') + ': ' + pending.profile.name;
+	if (titleEl) titleEl.textContent = t(snapshotMode ? 'Snapshot creation report' : 'Profile creation report')
+		+ ': ' + pending.profile.name;
 	if (sourceEl) {
-		const fci = PROFILER_FCI_MODE_LABELS[pending.stats.fciMode] || pending.stats.fciMode;
-		const arr = PROFILER_ARR_MODE_LABELS[pending.stats.arrMode] || pending.stats.arrMode;
-		sourceEl.textContent =
-			(pending.sourceKind === 'snapshot' ? t('Source: snapshot') : t('Source: card'))
-			+ (pending.sourceLabel ? ' ' + pending.sourceLabel : '')
-			+ ' \u00b7 ' + t('FCP/FCI check') + ': ' + t(fci)
-			+ ' \u00b7 ' + t('Access rules (ARR) check') + ': ' + t(arr);
+		if (snapshotMode) {
+			sourceEl.textContent = t('Source: card')
+				+ (pending.sourceLabel ? ' ' + pending.sourceLabel : '');
+		} else {
+			const fci = PROFILER_FCI_MODE_LABELS[pending.stats.fciMode] || pending.stats.fciMode;
+			const arr = PROFILER_ARR_MODE_LABELS[pending.stats.arrMode] || pending.stats.arrMode;
+			sourceEl.textContent =
+				(pending.sourceKind === 'snapshot' ? t('Source: snapshot') : t('Source: card'))
+				+ (pending.sourceLabel ? ' ' + pending.sourceLabel : '')
+				+ ' \u00b7 ' + t('FCP/FCI check') + ': ' + t(fci)
+				+ ' \u00b7 ' + t('Access rules (ARR) check') + ': ' + t(arr);
+		}
 	}
-	if (summaryEl) summaryEl.innerHTML = profilerCreateSummaryHtml(pending.stats);
+	if (introEl) introEl.textContent = t(snapshotMode
+		? PROFILER_CREATE_SNAPSHOT_INTRO : PROFILER_CREATE_PROFILE_INTRO);
+	if (summaryEl) summaryEl.innerHTML = snapshotMode
+		? profilerCreateSnapshotSummaryHtml(pending.stats)
+		: profilerCreateSummaryHtml(pending.stats);
 	if (listsEl) listsEl.innerHTML = profilerCreateListsHtml(pending.stats);
+	const closeBtn = document.getElementById('profiler-create-close-btn');
+	const discardBtn = document.getElementById('profiler-create-discard-btn');
+	const openBtn = document.getElementById('profiler-create-open-btn');
+	const toggle = (el, hidden) => {
+		if (!el || !el.classList) return;
+		if (hidden) el.classList.add('hidden');
+		else el.classList.remove('hidden');
+	};
+	toggle(closeBtn, !snapshotMode);
+	toggle(discardBtn, snapshotMode);
+	toggle(openBtn, snapshotMode);
+}
+
+// Close the informational snapshot report (the snapshot is already saved).
+function profilerCreateClose() {
+	_profilerCreate = null;
+	const modal = document.getElementById('profiler-create-modal');
+	if (modal) modal.classList.add('hidden');
 }
 
 // The summary block: the scan's counters (the access split and the services
@@ -22549,11 +22628,33 @@ function profilerCreateSummaryHtml(stats) {
 	return html + '</div>';
 }
 
-// The three lists (unreadable files, broken access references, missing service
-// files), each hidden when empty; the empty state names the clean result.
-function profilerCreateListsHtml(stats) {
+// The snapshot creation report's summary: what the capture wrote and the
+// issues it saw.  The modes are fixed for a snapshot scan, so only the
+// counters that mean something there are shown.
+function profilerCreateSnapshotSummaryHtml(stats) {
 	stats = stats || {};
 	const svc = stats.services || {};
+	const row = (label, value) => '<div class="flex gap-2">'
+		+ '<span class="w-64 shrink-0 text-gray-500 dark:text-slate-400">' + esc(label) + '</span>'
+		+ '<span class="font-mono text-gray-700 dark:text-slate-300">' + esc(String(value)) + '</span></div>';
+	let html = '<div class="text-xs leading-snug">';
+	html += row(t('Files captured'), stats.created || 0);
+	html += row(t('Unreadable files'), (stats.unreadable || []).length);
+	html += row(t('Unresolved EF.ARR references'), (stats.arrUnresolved || []).length);
+	html += row(t('Service tables read'), svc.tables || 0);
+	html += row(t('Missing files for enabled services'), (svc.missing || []).length);
+	if ((svc.unchecked || []).length)
+		html += row(t('Unchecked services'), svc.unchecked.length);
+	return html + '</div>';
+}
+
+// The issue blocks shared by the creation report and the check's card-health
+// block: unreadable files, broken access references, missing service files and
+// the unknown-SFI list, each hidden when empty.  `health` carries the same
+// keys as the scan stats (unreadable / arrUnresolved / sfiUnknown / services).
+function profilerIssueBlocksHtml(health) {
+	health = health || {};
+	const svc = health.services || {};
 	const block = (title, items, render) => {
 		if (!items.length) return '';
 		let html = '<div class="mt-3"><div class="text-xs font-medium mb-1">'
@@ -22562,13 +22663,13 @@ function profilerCreateListsHtml(stats) {
 		for (const it of items) html += '<div>' + render(it) + '</div>';
 		return html + '</div></div>';
 	};
-	const unreadable = (stats.unreadable || []).map(it =>
+	const unreadable = (health.unreadable || []).map(it =>
 		'<span>' + esc(it.path) + '</span>'
 		+ (it.sw ? ' <span class="text-gray-500 dark:text-slate-400">SW ' + esc(it.sw) + '</span>' : '')
 		+ (it.reason === 'not-captured'
 			? ' <span class="text-amber-600 dark:text-amber-400">' + esc(t('not captured in the snapshot')) + '</span>'
 			: (it.error ? ' <span class="text-amber-600 dark:text-amber-400">' + esc(it.error) + '</span>' : '')));
-	const broken = (stats.arrUnresolved || []).map(it =>
+	const broken = (health.arrUnresolved || []).map(it =>
 		'<span>' + esc(it.path) + '</span>'
 		+ (it.ref ? ' <span>' + esc(it.ref) + '</span>' : '')
 		+ ' <span class="text-amber-600 dark:text-amber-400">' + esc(profilerArrReasonText(it.reason)) + '</span>');
@@ -22576,7 +22677,7 @@ function profilerCreateListsHtml(stats) {
 		'<span>' + esc(it.service) + '</span> '
 		+ '<span class="text-gray-500 dark:text-slate-400">' + esc(it.table) + '</span> '
 		+ '<span>' + esc(it.path) + '</span>');
-	const sfiUnknown = (stats.sfiUnknown || []).map(it => {
+	const sfiUnknown = (health.sfiUnknown || []).map(it => {
 		const c = { detail: it.reason,
 			raw: (it.reason === 'not-fcp' || it.reason === 'no-fid') ? '' : it.value,
 			body: it.reason === 'not-fcp' ? it.value : '' };
@@ -22588,17 +22689,38 @@ function profilerCreateListsHtml(stats) {
 	html += block(t('Broken access references'), broken, x => x);
 	html += block(t('Missing files for enabled services'), missing, x => x);
 	html += block(t('SFI could not be determined'), sfiUnknown, x => x);
+	return html;
+}
+
+// The services check's failure note (the standard list missing or the check
+// itself throwing); empty when there is no error.
+function profilerServicesErrorNote(svc) {
+	svc = svc || {};
+	if (svc.error === 'list')
+		return '<div class="mt-3 text-xs text-amber-600 dark:text-amber-400">'
+			+ esc(t('The standard file list could not be loaded')) + '</div>';
+	if (svc.error)
+		return '<div class="mt-3 text-xs text-amber-600 dark:text-amber-400">'
+			+ esc(t('The services check failed') + ': ' + svc.error) + '</div>';
+	return '';
+}
+
+// The three lists (unreadable files, broken access references, missing service
+// files), each hidden when empty; the empty state names the clean result.
+function profilerCreateListsHtml(stats) {
+	stats = stats || {};
+	const svc = stats.services || {};
+	const unreadable = stats.unreadable || [];
+	const broken = stats.arrUnresolved || [];
+	const missing = svc.missing || [];
+	const sfiUnknown = stats.sfiUnknown || [];
+	let html = profilerIssueBlocksHtml(stats);
 	if (!unreadable.length && !broken.length && !missing.length && !sfiUnknown.length
 	    && !svc.error && svc.tables)
 		html += '<div class="mt-3 text-xs text-emerald-600 dark:text-emerald-400">'
 			+ esc(t('No problems found')) + '</div>';
-	if (svc.error === 'list')
-		html += '<div class="mt-3 text-xs text-amber-600 dark:text-amber-400">'
-			+ esc(t('The standard file list could not be loaded')) + '</div>';
-	else if (svc.error)
-		html += '<div class="mt-3 text-xs text-amber-600 dark:text-amber-400">'
-			+ esc(t('The services check failed') + ': ' + svc.error) + '</div>';
-	else if (!svc.tables)
+	html += profilerServicesErrorNote(svc);
+	if (!svc.error && !svc.tables)
 		html += '<div class="mt-3 text-xs text-gray-500 dark:text-slate-400">'
 			+ esc(t('No service table was captured - the services check was skipped')) + '</div>';
 	return html;
@@ -22607,7 +22729,7 @@ function profilerCreateListsHtml(stats) {
 // "Open the editor": the draft joins the store here (and only here).
 function profilerCreateOpenEditor() {
 	const pending = _profilerCreate;
-	if (!pending) return;
+	if (!pending || pending.mode === 'snapshot') return;
 	_profilerCreate = null;
 	const modal = document.getElementById('profiler-create-modal');
 	if (modal) modal.classList.add('hidden');
@@ -22619,7 +22741,7 @@ function profilerCreateOpenEditor() {
 // "Discard": the draft was never stored; drop it after a confirmation.
 async function profilerCreateDiscard() {
 	const pending = _profilerCreate;
-	if (!pending) return;
+	if (!pending || pending.mode === 'snapshot') return;
 	if (!(await pysimConfirm(t('Discard this profile?') + ' '
 		+ t('The scan results are not saved.')))) return;
 	_profilerCreate = null;
@@ -22672,7 +22794,7 @@ function profilerSnapshotCountLabel(s) {
 	return label;
 }
 
-async function profilerBuildSnapshotFile(path, c, timing) {
+async function profilerBuildSnapshotFile(path, c, timing, stats) {
 	let sel;
 	try {
 		sel = await pysimFetch('/api/select', { path: path });
@@ -22734,8 +22856,18 @@ async function profilerBuildSnapshotFile(path, c, timing) {
 					file.fileSize = (rd.data || '').length / 2;
 				}
 			}
+		} else if (stats) {
+			// the contents read failed (a refused read or an error body): the
+			// snapshot entry keeps content: null and the creation report lists
+			// it (v4.6.0), exactly like the profile scan.  A *successful* read
+			// of a zero-length file is not unreadable.
+			stats.unreadable.push({ path: path, sw: (rd && rd.sw) || '',
+				error: (rd && rd.error) || '' });
 		}
-	} catch (e) {}
+	} catch (e) {
+		if (stats) stats.unreadable.push({ path: path, sw: '',
+			error: (e && e.message) ? e.message : String(e) });
+	}
 	return file;
 }
 
@@ -23757,6 +23889,8 @@ async function profilerRunProfile(p, source, header, extraResults, labels) {
 	document.getElementById('profiler-report').innerHTML = '';
 	const extraEl = document.getElementById('profiler-extra-files');
 	if (extraEl) extraEl.innerHTML = '';
+	const healthEl = document.getElementById('profiler-health');
+	if (healthEl) healthEl.innerHTML = '';
 	const results = [];
 	for (let ri = 0; ri < p.rules.length; ri++) {
 		const r = p.rules[ri];
@@ -23782,6 +23916,17 @@ async function profilerRunProfile(p, source, header, extraResults, labels) {
 		}
 	}
 	if (prog) prog.textContent = '';
+	// The informational health block (v4.6.0): only a profile check (the
+	// snapshot comparison keeps its fail-on-extra contract and has no health
+	// report).  It never changes a rule's status, aspects or the verdict.
+	profilerHealth = null;
+	if (!extraResults) {
+		try {
+			profilerHealth = await profilerHealthCompute(p, source, results, profilerRunInfo);
+		} catch (e) {
+			profilerHealth = null;
+		}
+	}
 	profilerResults = results;
 	profilerResultsLabels = labels || null;
 	profilerRenderResultsView();
@@ -23929,6 +24074,10 @@ function profilerRenderResultsView() {
 	if (extraCount)
 		summary += ' · <span class="text-gray-500 dark:text-slate-400">'
 			+ esc(t('Extra files:')) + ' ' + extraCount + '</span>';
+	const healthCount = profilerHealthIssueCount(profilerHealth);
+	if (healthCount)
+		summary += ' · <span class="text-amber-600 dark:text-amber-400">'
+			+ esc(t('Card issues:')) + ' ' + healthCount + '</span>';
 	document.getElementById('profiler-summary').innerHTML = summary;
 	const shown = profilerVisibleResults(profilerResults, profilerMismatchOnly);
 	document.getElementById('profiler-report').innerHTML = shown.length
@@ -23936,6 +24085,163 @@ function profilerRenderResultsView() {
 		: '<div class="text-sm text-emerald-600">' + esc(t('No mismatches')) + '</div>';
 	const extraEl = document.getElementById('profiler-extra-files');
 	if (extraEl) extraEl.innerHTML = profilerExtraFilesHtml(profilerRunInfo);
+	const healthEl = document.getElementById('profiler-health');
+	if (healthEl) healthEl.innerHTML = profilerHealthHtml(profilerHealth);
+}
+
+// The informational issue count of the check's health block; a services-check
+// error counts too (its note is shown), the extra-walk failure does not (the
+// extra block already names it).
+function profilerHealthIssueCount(health) {
+	if (!health) return 0;
+	const svc = health.services || {};
+	return (health.unreadable || []).length
+		+ (health.arrUnresolved || []).length
+		+ (svc.missing || []).length
+		+ (svc.error ? 1 : 0);
+}
+
+// The check's card-health block: the same issue lists as the creation report,
+// collapsible and informational.  Hidden when the check saw no issue.
+function profilerHealthHtml(health) {
+	if (!health) return '';
+	const count = profilerHealthIssueCount(health);
+	if (!count) return '';
+	const svc = health.services || {};
+	let html = '<details class="mt-3 border border-gray-200 dark:border-slate-600 rounded p-2">' +
+		'<summary class="text-xs font-medium cursor-pointer text-gray-600 dark:text-slate-300">' +
+		esc(t('Card issues (informational)')) + ' (' + count + ')</summary>';
+	html += profilerIssueBlocksHtml(health);
+	html += profilerServicesErrorNote(svc);
+	return html + '</details>';
+}
+
+// Compute the informational health of the checked source after the rules and
+// the extra-file walk: the rule results' read errors and unresolved access
+// references, the unresolved references of the checked files, and the missing
+// files of the enabled services.  `runInfo` is the caller's walk result (passed
+// explicitly - reading the module global let an overlapping check feed the
+// wrong walk).  Never changes a rule's status/aspects.
+async function profilerHealthCompute(p, source, results, runInfo) {
+	source = source || profilerLiveSource();
+	results = results || [];
+	runInfo = runInfo || null;
+	const health = { unreadable: [], arrUnresolved: [], services: null };
+	const seen = new Set();
+	const key = path => profilerCanonPath(path);
+
+	// unreadable files: only a rule reads contents, so only rule results can
+	// produce a read error (the metadata walk selects only)
+	for (const res of results) {
+		if (!res.readError) continue;
+		const re = res.readError;
+		const notCaptured = re.sw === 'not-captured';
+		health.unreadable.push({ path: res.path,
+			sw: notCaptured ? '' : (re.sw || ''),
+			error: re.error || '',
+			reason: notCaptured ? 'not-captured' : '' });
+	}
+
+	// broken references a rule already reported (a capture-time unresolved
+	// block or a failed on-demand resolution); its reason wins over the walk
+	for (const res of results) {
+		const c = (res.checks || []).find(x => x.label === 'accessRules' && x.unresolved);
+		if (!c) continue;
+		const k = key(res.path);
+		if (seen.has(k)) continue;
+		seen.add(k);
+		health.arrUnresolved.push({ path: res.path, ref: c.unresolvedRef || '',
+			reason: c.unresolvedReason || '' });
+	}
+
+	// the services check: a walk that failed leaves the present set
+	// incomplete, so it must not report service files as missing (the extra
+	// block already names the failure)
+	const extras = (runInfo && runInfo.files) || [];
+	const walkError = !!(runInfo && runInfo.error);
+	if (!walkError) {
+		const presentPaths = profilerPresentPaths(extras.map(f => f.path), (p && p.rules) || []);
+		try {
+			health.services = await profilerCreationServices({ presentPaths },
+				source.kind || 'card', source.snapshot || null);
+		} catch (e) {
+			health.services = { tables: 0, missing: [], unchecked: [],
+				error: (e && e.message) ? e.message : String(e) };
+		}
+	}
+
+	// whole-source broken references: the rule results' own selected FCI (the
+	// live extra-file walk excludes the profile's files, so a rule file whose
+	// 8B is unresolvable but which carries no access block would otherwise be
+	// missed live while a snapshot check sees every captured file - v4.6.0
+	// parity) plus the walked files' FCI (the extra-file set, or a snapshot's
+	// captured files).  The rule result comes first and wins on a duplicate
+	// path; a rule result already reported through its access check is in
+	// `seen` and skipped.
+	const entries = [];
+	const entrySeen = new Set();
+	const addEntry = e => {
+		const k = profilerCanonPath(e.path);
+		if (!k || entrySeen.has(k)) return;
+		// Only an entry with an FCI can carry an '8B' reference.  A rule
+		// result without one must not occupy its path and hide a walk entry
+		// that does have the FCI; the rule's own failure is reported by its
+		// checks.
+		if (!e.fciHex) return;
+		entrySeen.add(k);
+		entries.push(e);
+	};
+	for (const res of results)
+		addEntry({ path: res.path, fciHex: res.fciHex || null, fciForm: res.fciForm || null });
+	let walkEntries = extras;
+	if (source.kind === 'snapshot' && source.snapshot) {
+		walkEntries = ((source.snapshot.files) || []).map(f =>
+			({ path: f.path, fciHex: f.fciHex || null, fciForm: f.fciForm || null }));
+	}
+	for (const e of walkEntries)
+		addEntry({ path: e.path, fciHex: e.fciHex || e.fci_hex || null,
+			fciForm: e.fciForm || e.fci_form || null });
+	if (entries.length) {
+		try {
+			const arrs = !source.arrs ? []
+				: (typeof source.arrs === 'function' ? await source.arrs() : source.arrs);
+			const refs = await profilerHealthArrRefs(entries, arrs, source.resolveArr);
+			for (const r of refs) {
+				const k = key(r.path);
+				if (seen.has(k)) continue;
+				seen.add(k);
+				health.arrUnresolved.push(r);
+			}
+		} catch (e) { /* informational: a failed resolution adds nothing */ }
+	}
+	return health;
+}
+
+// The unresolved '8B' references of a set of checked files - the rule
+// results' own selected FCIs plus the walk entries (the extra-file walk's,
+// or, for a snapshot, every captured file) - resolved against the source's
+// ARR copies through the same on-demand resolver the rules use.  A file
+// without an '8B' contributes nothing; a malformed reference is reported
+// without a copy lookup.
+async function profilerHealthArrRefs(entries, arrs, resolveArr) {
+	const out = [];
+	let list = arrs || [];
+	for (const f of (entries || [])) {
+		// The TS 51 011 GSM file information is not an FCP, and that interface
+		// has no EF.ARR/'8B' access-reference concept (the same reason
+		// fcpSfiEffective treats its SFI as not supported): nothing to resolve.
+		if ((f.fciForm || f.fci_form) === 'gsm') continue;
+		const fci = f.fci_hex || f.fciHex || null;
+		const raw = profilerArrRefRaw(fci);
+		if (raw === null) continue;
+		const ref = fcpArrRefFromFci(fci);
+		if (!ref) { out.push({ path: f.path, ref: raw, reason: 'malformed' }); continue; }
+		const resolved = await profilerResolveArrRef(ref, list, f.path, resolveArr);
+		list = resolved.arrs;
+		if (resolved.got.found) continue;
+		out.push({ path: f.path, ref: raw, reason: resolved.got.reason || 'no copy' });
+	}
+	return out;
 }
 
 // The informational extra-file block: files present on the checked source
@@ -23959,6 +24265,7 @@ function profilerExtraFilesHtml(info) {
 
 function profilerLiveSource() {
 	return {
+		kind: 'card',
 		select: path => pysimFetch('/api/select', { path: path }),
 		read: path => pysimFetch('/api/read', { path: path, mode: 'raw' }),
 		// the card's ARR cache (read once per session at equip) - fetched
@@ -23983,6 +24290,8 @@ function profilerSnapshotSource(snapshot) {
 	const find = path => (snapshot.files || []).find(f => (f.path || '').toUpperCase() === (path || '').toUpperCase());
 	let arrCache = null;
 	return {
+		kind: 'snapshot',
+		snapshot: snapshot,
 		select: async path => {
 			const f = find(path);
 			if (!f) return { exists: false };
@@ -24033,6 +24342,12 @@ async function profilerRunRule(r, source) {
 		return res;
 	}
 	res.checks.push({ label: 'exists', expected: true, actual: true, ok: true });
+	// The selected FCI feeds the check's card-health ARR pass (v4.6.0): the
+	// live walk excludes the profile's own files, so without it a rule whose
+	// file has no access block never had its 8B evaluated, while a snapshot
+	// check saw every captured file.  No extra SELECT - the same answer.
+	res.fciHex = sel.fci_hex || null;
+	res.fciForm = sel.fci_form || null;
 	if (r.fileType) {
 		const ok = sel.file_type === r.fileType;
 		if (!ok) res.status = 'fail';
@@ -24163,7 +24478,10 @@ async function profilerRunRule(r, source) {
 				if (!got.found) {
 					if (res.status === 'pass') res.status = 'error';
 					res.checks.push({ label: 'accessRules', mode: arMode, expected: arExpected, actual: null, ok: false,
-						unresolved: true, missing: [], extra: [] });
+						unresolved: true,
+						unresolvedRef: profilerArrRefRaw(sel.fci_hex) || r.accessRules.ref || '',
+						unresolvedReason: got.reason || '',
+						missing: [], extra: [] });
 				} else {
 					const exp = arExpected;
 					const missing = arMode === 'contains'
@@ -24185,9 +24503,12 @@ async function profilerRunRule(r, source) {
 		} catch (e) {
 			res.status = 'error';
 			res.error = e.message;
+			// the check's card-health block lists the unreadable files (v4.6.0)
+			res.readError = { error: e.message };
 			return res;
 		}
 		if (!rd || !rd.success) {
+			res.readError = { sw: (rd && rd.sw) || '', error: (rd && rd.error) || '' };
 			if (rd && rd.sw === 'not-captured') {
 				res.status = 'error';
 				res.error = t('Content not captured in snapshot');
@@ -30567,6 +30888,11 @@ const LANG_RU = {
 	'SFI could not be determined': 'SFI не удалось определить',
 	'Access rules (ARR) check': 'Проверка правил доступа (ARR)',
 	'Profile creation report': 'Отчёт о создании профиля',
+	'Snapshot creation report': 'Отчёт о создании снимка',
+	'Files captured': 'Файлов захвачено',
+	'Card issues (informational)': 'Замечания по карте (информационно)',
+	'Card issues:': 'Замечания по карте:',
+	'The snapshot is already saved. The report lists what the capture could and could not verify: the files whose contents could not be read, the files whose FCP 8B security attribute could not be resolved against the captured EF.ARR (their access policy cannot be verified later), and the files of the services the card itself declares as enabled that the capture did not find. The issues are informational - they do not stop the snapshot.': 'Снимок уже сохранён. Отчёт показывает, что захват смог и что не смог проверить: файлы, содержимое которых не удалось прочитать; файлы, у которых атрибут безопасности 8B в FCP не удалось разрешить по захваченной EF.ARR (их политику доступа нельзя будет проверить); и файлы сервисов, объявленных самой картой как включённые, которых захват не нашёл. Замечания информационные — создание снимка они не прерывают.',
 	'The report lists what the scan could and could not verify. A broken access reference means the FCP\'s 8B security attribute could not be resolved, so the file\'s access policy is not part of the profile; the services check lists the files of the enabled services that the scan did not find.': 'Отчёт показывает, что сканирование смогло и что не смогло проверить. Нерабочая ссылка доступа означает, что атрибут безопасности 8B в FCP не удалось разрешить, поэтому политика доступа файла не входит в профиль; проверка сервисов перечисляет файлы включённых сервисов, которые сканирование не нашло.',
 	'Source: card': 'Источник: карта',
 	'Source: snapshot': 'Источник: снимок',

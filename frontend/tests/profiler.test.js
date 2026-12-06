@@ -22,7 +22,7 @@ function extractFunc(src, name, asyncFn) {
 }
 
 const FNS = ['profilerNormHex', 'profilerNormHexStrict', 'profilerMatch', 'profilerMatchMin', 'profilerMaskPrefix4', 'profilerFileFields', 'profilerContentKindForFileType', 'profilerEmptyRecordContent', 'profilerValidateProfile', 'profilerCustomNameForPath', 'pysimCustomNormPath', 'profilerUpdateRulePath', 'profilerResultAspects', 'profilerAspectSummary', 'profilerNumRanges', 'profilerMatchedRecordsText', 'profilerCloneName', 'profilerClone', 'profilerNewId', 'esc', 'escHtml', 'profilerRawDataCheck', 'profilerRenderReport', 'parseBerLen', 'parseTlvList', 'fcpInt', 'fcpParseTlvs', 'fcpFileDescriptor', 'fcpLifeCycle', 'fcpSfi', 'fcpDo', 'fcpDecode',
-	'fcpArrRef', 'fcpSeidName', 'fcpArrRules', 'fcpArrRefFromFci', 'fcpSfiEffective', 'profilerSfiRuleValue', 'profilerSfiUnknownInfo', 'profilerSfiUnknownText', 'profilerDfChain', 'profilerArrCopyKey', 'profilerArrRefRaw', 'profilerArrRuleIsRw', 'profilerArrCapture', 'profilerArrReasonText', 'profilerUpdateRuleSfi', 'profilerCanonPath', 'profilerPresentPaths', 'profilerCollectRuleStats', 'profilerScanStats', 'profilerCreateSummaryHtml', 'profilerCreateListsHtml', 'profilerCreateRender', 'profilerCreateOpenEditor', 'profilerExtraFilesHtml', 'profilerBulkToolbarHtml', 'profilerBulkSelectAll', 'profilerBulkContents', 'profilerBulkAccess', 'profilerRuleSelect', 'profilerDeleteRule', 'fcpWithoutArrRef', 'fcpArrSplitTop', 'fcpArrKeyRefFromName', 'fcpArrKeyRefOptions', 'fcpArrScParse', 'fcpArrScEncode', 'fcpArrRuleParse', 'fcpArrRuleEncode', 'fcpArrRuleOps', 'fcpArrRuleOpCovered', 'fcpArrRuleSatisfied', 'fcpArrRuleToggleBit', 'fcpArrRuleSetKind', 'fcpArrRuleSetSc', 'fcpArrRuleSetUq', 'fcpArrRuleAddSc', 'fcpArrRuleRemoveSc', 'profilerRenderAccessRulesEditor', 'profilerArrRuleHtml', 'profilerArrScSelect', 'profilerArrUqSelect', 'profilerArrToggleOpen', 'profilerArrShiftOpen', 'profilerAccessRulesDiffHtml', 'fcpDosFromFci', 'fcpDoName', 'profilerRenderFciDosEditor', 'profilerFciDoRowHtml', 'profilerFciDosDiffHtml', 'profilerUpdateRuleFciMode', 'profilerSnapshotArr', 'efBytes', 'efHex', 'efTlv', 'efDecArr', 'efArrAmLabel', 'efArrSc', 'efArrAmDo', 'efFidFromPath',
+	'fcpArrRef', 'fcpSeidName', 'fcpArrRules', 'fcpArrRefFromFci', 'fcpSfiEffective', 'profilerSfiRuleValue', 'profilerSfiUnknownInfo', 'profilerSfiUnknownText', 'profilerDfChain', 'profilerArrCopyKey', 'profilerArrRefRaw', 'profilerArrRuleIsRw', 'profilerArrCapture', 'profilerArrReasonText', 'profilerUpdateRuleSfi', 'profilerCanonPath', 'profilerPresentPaths', 'profilerCollectRuleStats', 'profilerScanStats', 'profilerCreateSummaryHtml', 'profilerCreateListsHtml', 'profilerIssueBlocksHtml', 'profilerServicesErrorNote', 'profilerCreateSnapshotSummaryHtml', 'profilerCreateRender', 'profilerCreateOpenEditor', 'profilerCreateClose', 'profilerExtraFilesHtml', 'profilerHealthIssueCount', 'profilerHealthHtml', 'profilerBulkToolbarHtml', 'profilerBulkSelectAll', 'profilerBulkContents', 'profilerBulkAccess', 'profilerRuleSelect', 'profilerDeleteRule', 'fcpWithoutArrRef', 'fcpArrSplitTop', 'fcpArrKeyRefFromName', 'fcpArrKeyRefOptions', 'fcpArrScParse', 'fcpArrScEncode', 'fcpArrRuleParse', 'fcpArrRuleEncode', 'fcpArrRuleOps', 'fcpArrRuleOpCovered', 'fcpArrRuleSatisfied', 'fcpArrRuleToggleBit', 'fcpArrRuleSetKind', 'fcpArrRuleSetSc', 'fcpArrRuleSetUq', 'fcpArrRuleAddSc', 'fcpArrRuleRemoveSc', 'profilerRenderAccessRulesEditor', 'profilerArrRuleHtml', 'profilerArrScSelect', 'profilerArrUqSelect', 'profilerArrToggleOpen', 'profilerArrShiftOpen', 'profilerAccessRulesDiffHtml', 'fcpDosFromFci', 'fcpDoName', 'profilerRenderFciDosEditor', 'profilerFciDoRowHtml', 'profilerFciDosDiffHtml', 'profilerUpdateRuleFciMode', 'profilerSnapshotArr', 'efBytes', 'efHex', 'efTlv', 'efDecArr', 'efArrAmLabel', 'efArrSc', 'efArrAmDo', 'efFidFromPath',
 	'pinKeyRefName', 'fcpPsTemplate', 'fcpDiffHtml', 'profilerFciPreviewItems', 'profilerUpdateFciPreview', 'profilerUpdateRule', 'profilerFciInput', 'profilerScanToggleAll', 'profilerScanIgnoreAllState', 'swapNibbles', 'decIccid', 'profilerSnapshotIccid', 'profilerValidateSnapshot', 'filesProfilerPill', 'filesPanelsApply', 'filesSwitchSubtab', 'profilerSetView', 'profilerBackToList', 'profilerSaveProfile', 'profilerScanRefreshOptions', 'profilerLiveSource', 'profilerSnapshotSource', 'profilerVisibleResults', 'profilerRulesFromSnapshot', 'profilerExtraFileResults', 'profilerScanNameKeydown', 'profilerTimingStats', 'profilerTimingAccumulator', 'profilerFormatMs', 'profilerRenderSnapshotSummary', 'profilerSnapshotCountLabel', 'pysimFsInfoHtml', 'profilerLabelText', 'profilerResultsHeaderText', 'profilerRenderResultsView', 'profilerBuildFileRuleFromSnapshot', 'profilerSnapshotPickListHtml', 'profilerScanSetTarget'];
 let code = '';
 for (const f of FNS) code += extractFunc(html, f) + '\n';
@@ -31,7 +31,10 @@ code += extractFunc(html, 'profilerWalkTree', true) + '\n';
 code += extractFunc(html, 'profilerWalkFileSet', true) + '\n';
 code += extractFunc(html, 'profilerBuildFileRule', true) + '\n';
 code += extractFunc(html, 'profilerCreateOpen', true) + '\n';
+code += extractFunc(html, 'profilerCreateSnapshotOpen', true) + '\n';
 code += extractFunc(html, 'profilerCreateDiscard', true) + '\n';
+code += extractFunc(html, 'profilerHealthCompute', true) + '\n';
+code += extractFunc(html, 'profilerHealthArrRefs', true) + '\n';
 code += extractFunc(html, 'profilerRunRule', true) + '\n';
 code += extractFunc(html, 'profilerScanCard', true) + '\n';
 code += extractFunc(html, 'profilerBuildSnapshotFile', true) + '\n';
@@ -43,7 +46,7 @@ code += extractFunc(html, 'pysimArrEnsure', true) + '\n';
 code += extractFunc(html, 'pysimArrResolve', true) + '\n';
 code += "var _scanTarget = 'profile';\nvar _filesSub = 'files';\nvar profilerView = 'list';\nvar profilerEditId = null;\nvar snapshotViewId = null;\nvar filesHelpAnchor = null;\nvar profilerResults = null;\nvar profilerResultsHeader = null;\nvar profilerMismatchOnly = false;\n";
 code += "var _pysimArrCache = null;\nvar _pysimCardSession = null;\n";
-code += "var _profilerArrOpen = {};\nvar _pysimArrResolved = { session: null, byDf: {} };\nvar _profilerCreate = null;\nvar profilerRunInfo = null;\nvar _profilerRuleSel = new Set();\nvar _profilerBulkMsg = '';\nvar _profilerSfiMsg = {};\n";
+code += "var _profilerArrOpen = {};\nvar _pysimArrResolved = { session: null, byDf: {} };\nvar _profilerCreate = null;\nvar profilerRunInfo = null;\nvar profilerHealth = null;\nvar _profilerRuleSel = new Set();\nvar _profilerBulkMsg = '';\nvar _profilerSfiMsg = {};\n";
 // the view-history hooks (the router lives in the page; this pure test stubs it)
 code += 'globalThis.navRecord = function() {};\nglobalThis.navReplace = function() {};\n';
 code += html.match(/const FILES_SUB_PANELS = \{[\s\S]*?\};/)[0] + '\n';
@@ -53,6 +56,8 @@ code += html.match(/const PROFILER_ARR_RW_AM = [^;]+;/)[0].replace('const ', 'va
 code += html.match(/const EF_ADF_RIDS = \[[\s\S]*?\n\];/)[0].replace('const ', 'var ') + '\n';
 code += html.match(/const PROFILER_FCI_MODE_LABELS = \{[\s\S]*?\n\};/)[0].replace('const ', 'var ') + '\n';
 code += html.match(/const PROFILER_ARR_MODE_LABELS = \{[\s\S]*?\n\};/)[0].replace('const ', 'var ') + '\n';
+code += html.match(/const PROFILER_CREATE_SNAPSHOT_INTRO = .*;/)[0].replace('const ', 'var ') + '\n';
+code += html.match(/const PROFILER_CREATE_PROFILE_INTRO = .*;/)[0].replace('const ', 'var ') + '\n';
 code += html.match(/const FCP_ARR_AM_BITS = \[[\s\S]*?\n\];/)[0] + '\n';
 code += html.match(/const FCP_DO_KEYS = \[[\s\S]*?\n\];/)[0] + '\n';
 eval(code);
@@ -1917,6 +1922,66 @@ test('profilerScanCard walks nested dirs with their parent path, not their own s
 	delete global.pysimCustomFiles;
 });
 
+test('a snapshot scan lists a refused contents read as unreadable', async () => {
+	// live reproduction (v4.6.0 review): EF.SUME exists and /api/read answers
+	// 6982, but the snapshot branch discarded the failure - the creation report
+	// showed "Unreadable files 0" (the profile path listed it).
+	global.pysimCustomFiles = [];
+	let selectSize = 1;
+	const filesByTree = () => {
+		global.pysimFetch = async (path, body) => {
+			if (path === '/api/tree') {
+				if (body.name === 'MF') return { exists: true, name: 'MF', children: [
+					{ name: 'DF.GSM', fid: '7f20', isDir: true }] };
+				if (body.name === 'DF.GSM') return { exists: true, name: 'DF.GSM', children: [
+					{ name: 'EF.SUME', fid: '6f54', isDir: false }] };
+				throw new Error('unexpected tree ' + body.name);
+			}
+			if (path === '/api/select') return { name: 'EF.SUME', fid: '6F54',
+				file_type: 'transparent', file_size: selectSize, record_len: null,
+				num_of_rec: null, exists: true, fci_hex: '6203820101' };
+			if (path === '/api/read') return readAnswer();
+			throw new Error('unexpected ' + path);
+		};
+	};
+	let readAnswer = () => ({ success: false, sw: '6982',
+		error: 'security status not satisfied' });
+	global.t = s => s;
+	try {
+		filesByTree();
+		let scan = await profilerScanCard(new Set(), new Set(), 'exact',
+			undefined, new Set(), 'snapshot');
+		assert.deepStrictEqual(scan.stats.unreadable, [{ path: 'MF/7F20/6F54',
+			sw: '6982', error: 'security status not satisfied' }]);
+		const summary = profilerCreateSnapshotSummaryHtml(scan.stats);
+		assert.ok(summary.includes('Unreadable files') && summary.includes('>1<'), summary);
+		const lists = profilerIssueBlocksHtml(scan.stats);
+		assert.ok(lists.includes('Unreadable files (1)'), lists);
+		assert.ok(lists.includes('MF/7F20/6F54') && lists.includes('SW 6982'), lists);
+		// a *successful* read of a zero-length file is not unreadable
+		selectSize = 0;
+		readAnswer = () => ({ success: true, data: '' });
+		filesByTree();
+		scan = await profilerScanCard(new Set(), new Set(), 'exact',
+			undefined, new Set(), 'snapshot');
+		assert.deepStrictEqual(scan.stats.unreadable, []);
+		assert.strictEqual(scan.rules[0].fileSize, 0);
+		assert.strictEqual(scan.rules[0].content, null);
+		// a thrown read is listed with its message
+		selectSize = 1;
+		readAnswer = () => { throw new Error('card went away'); };
+		filesByTree();
+		scan = await profilerScanCard(new Set(), new Set(), 'exact',
+			undefined, new Set(), 'snapshot');
+		assert.deepStrictEqual(scan.stats.unreadable, [{ path: 'MF/7F20/6F54',
+			sw: '', error: 'card went away' }]);
+	} finally {
+		delete global.pysimFetch;
+		delete global.pysimCustomFiles;
+		delete global.t;
+	}
+});
+
 // The Files tab DOM the pill switch touches: every panel is an element whose
 // `hidden` class the switch toggles, and the five pills are real buttons.
 function filesDom() {
@@ -2352,12 +2417,16 @@ test('the access-rules check resolves a DF on demand, deepest first', async () =
 	res = await profilerRunRule(rule, src([copy], async df => { calls.push(df); return null; }));
 	assert.strictEqual(res.status, 'pass');
 	assert.deepStrictEqual(calls, []);
-	// no copy anywhere: walk up to MF, then unverifiable
+	// no copy anywhere: walk up to MF, then unverifiable - the check carries
+	// the file's own 8B reference and the resolver's reason (v4.6.0)
 	calls = [];
 	res = await profilerRunRule(rule, src([], async df => { calls.push(df); return null; }));
 	assert.deepStrictEqual(calls, ['ADF.USIM', 'MF']);
 	assert.strictEqual(res.status, 'error');
-	assert.strictEqual(res.checks.find(x => x.label === 'accessRules').unresolved, true);
+	const unresolvedCheck = res.checks.find(x => x.label === 'accessRules');
+	assert.strictEqual(unresolvedCheck.unresolved, true);
+	assert.strictEqual(unresolvedCheck.unresolvedRef, '6F0601');
+	assert.strictEqual(unresolvedCheck.unresolvedReason, 'no copy');
 });
 
 test('pysimArrResolve relabels, merges and caches per card session', async () => {
@@ -2629,6 +2698,37 @@ test('a profile scan shows the report before the editor', () => {
 	assert.ok(!/profilerEdit\(/.test(fn), 'the editor opens from the report');
 });
 
+test('Open the editor and Discard are no-ops for a snapshot report', async () => {
+	// The buttons are hidden in snapshot mode; the functions themselves must
+	// refuse too (a keyboard/console path must not store a draft).
+	const calls = [];
+	global.document = { getElementById: id => (id === 'profiler-create-modal'
+		? { classList: { add: c => calls.push('hide:' + c), remove() {} } } : null) };
+	global.profiles = [];
+	global.profilerSave = () => calls.push('save');
+	global.profilerEdit = () => calls.push('edit');
+	global.pysimConfirm = async () => { calls.push('confirm'); return true; };
+	global.t = s => s;
+	const pending = { profile: { name: 'S' }, stats: {}, mode: 'snapshot',
+		sourceKind: 'card', sourceLabel: '' };
+	_profilerCreate = pending;
+	try {
+		profilerCreateOpenEditor();
+		await profilerCreateDiscard();
+		assert.deepStrictEqual(calls, []);
+		assert.strictEqual(_profilerCreate, pending, 'the report state is untouched');
+		assert.strictEqual(global.profiles.length, 0);
+	} finally {
+		delete global.document;
+		delete global.profiles;
+		delete global.profilerSave;
+		delete global.profilerEdit;
+		delete global.pysimConfirm;
+		delete global.t;
+		_profilerCreate = null;
+	}
+});
+
 test('the creation report modal and its buttons are wired', () => {
 	assert.ok(html.includes('id="profiler-create-modal"'));
 	assert.ok(html.includes('id="profiler-create-summary"'));
@@ -2678,6 +2778,21 @@ test('a language switch re-renders the open creation report', () => {
 			'RU:Profile creation report: Bench');
 		assert.ok(els['profiler-create-summary'].innerHTML.includes('RU:Rules created'),
 			els['profiler-create-summary'].innerHTML);
+		// snapshot mode: the same title re-render carries the snapshot name
+		_profilerCreate = {
+			profile: { name: 'Bench snap' }, mode: 'snapshot', sourceKind: 'card',
+			sourceLabel: '',
+			stats: { created: 1, unreadable: [], arrUnresolved: [],
+				services: { tables: 0, missing: [], unchecked: [] } },
+		};
+		global.t = s => 'EN:' + s;
+		refreshDynamicI18n();
+		assert.strictEqual(els['profiler-create-title'].textContent,
+			'EN:Snapshot creation report: Bench snap');
+		global.t = s => 'RU:' + s;
+		refreshDynamicI18n();
+		assert.strictEqual(els['profiler-create-title'].textContent,
+			'RU:Snapshot creation report: Bench snap');
 	} finally {
 		for (const name of stubs) delete global[name];
 		if (origVisible === undefined) delete global.isViewVisible;
@@ -2689,6 +2804,631 @@ test('a language switch re-renders the open creation report', () => {
 		delete global.document;
 		delete global.t;
 		_profilerCreate = null;
+	}
+});
+
+// ---- the shared issue renderer and the snapshot creation report (v4.6.0) -
+
+test('the issue blocks are shared verbatim with the creation report', () => {
+	global.t = s => s;
+	try {
+		const stats = {
+			unreadable: [{ path: 'MF/7F20/6F3A', sw: '6982', error: '' }],
+			arrUnresolved: [{ path: 'MF/7F20/6F07', ref: '6F0601', reason: 'no copy' }],
+			services: { tables: 1, missing: [
+				{ service: 'FDN', table: 'UST', role: 'EF.FDN', path: 'ADF.USIM/6F3B' }], unchecked: [] },
+			sfiUnknown: [],
+		};
+		assert.strictEqual(profilerCreateListsHtml(stats), profilerIssueBlocksHtml(stats));
+		const html = profilerIssueBlocksHtml(stats);
+		const iUn = html.indexOf('Unreadable files');
+		const iBr = html.indexOf('Broken access references');
+		const iMi = html.indexOf('Missing files for enabled services');
+		assert.ok(iUn >= 0 && iUn < iBr && iBr < iMi, html);
+		assert.ok(html.includes('Unreadable files (1)'), html);
+		assert.ok(html.includes('Broken access references (1)'), html);
+		assert.ok(html.includes('Missing files for enabled services (1)'), html);
+		assert.strictEqual(profilerIssueBlocksHtml({ services: {} }), '');
+		const withSfi = profilerIssueBlocksHtml({ services: {},
+			sfiUnknown: [{ path: 'MF/2F00', value: '39', reason: 'malformed' }] });
+		assert.ok(withSfi.includes('SFI could not be determined (1)'), withSfi);
+	} finally {
+		delete global.t;
+	}
+});
+
+function fakeProfilerEl() {
+	const classes = new Set();
+	return { textContent: '', innerHTML: '', classList: {
+		add: c => classes.add(c), remove: c => classes.delete(c),
+		has: c => classes.has(c) } };
+}
+
+test('the snapshot creation report shows its title, summary and Close only', () => {
+	global.t = s => s;
+	const els = {};
+	global.document = { getElementById: id => (els[id] || (els[id] = fakeProfilerEl())) };
+	_profilerCreate = {
+		profile: { name: 'Bench snap' }, mode: 'snapshot', sourceKind: 'card',
+		sourceLabel: '8970119000004600098',
+		stats: { created: 12,
+			unreadable: [{ path: 'MF/2FE2', sw: '6982', error: '' }],
+			arrUnresolved: [{ path: 'MF/6F07', ref: '6F0601', reason: 'no copy' }],
+			services: { tables: 2, missing: [], unchecked: [] } },
+	};
+	try {
+		profilerCreateRender();
+		assert.strictEqual(els['profiler-create-title'].textContent,
+			'Snapshot creation report: Bench snap');
+		const src = els['profiler-create-source'].textContent;
+		assert.ok(src.includes('Source: card 8970119000004600098'), src);
+		assert.strictEqual(src.includes('FCP/FCI check'), false, src);
+		assert.strictEqual(src.includes('Access rules (ARR) check'), false, src);
+		assert.ok(els['profiler-create-intro'].textContent.includes('already saved'),
+			els['profiler-create-intro'].textContent);
+		const summary = els['profiler-create-summary'].innerHTML;
+		assert.ok(summary.includes('Files captured') && summary.includes('>12<'), summary);
+		assert.ok(summary.includes('Unreadable files'), summary);
+		assert.ok(summary.includes('Unresolved EF.ARR references'), summary);
+		assert.ok(summary.includes('Service tables read'), summary);
+		assert.ok(summary.includes('Missing files for enabled services'), summary);
+		assert.ok(els['profiler-create-lists'].innerHTML.includes('Unreadable files (1)'),
+			els['profiler-create-lists'].innerHTML);
+		// only Close is reachable
+		assert.strictEqual(els['profiler-create-close-btn'].classList.has('hidden'), false);
+		assert.strictEqual(els['profiler-create-discard-btn'].classList.has('hidden'), true);
+		assert.strictEqual(els['profiler-create-open-btn'].classList.has('hidden'), true);
+		// closing drops the report and hides the modal (the snapshot is saved)
+		profilerCreateClose();
+		assert.strictEqual(_profilerCreate, null);
+		assert.strictEqual(els['profiler-create-modal'].classList.has('hidden'), true);
+	} finally {
+		delete global.document;
+		delete global.t;
+		_profilerCreate = null;
+	}
+});
+
+test('a profile report keeps the editor and Discard buttons', () => {
+	global.t = s => s;
+	const els = {};
+	global.document = { getElementById: id => (els[id] || (els[id] = fakeProfilerEl())) };
+	_profilerCreate = {
+		profile: { name: 'Bench' }, mode: 'profile', sourceKind: 'card',
+		sourceLabel: '8970',
+		stats: { fciMode: 'type_size', arrMode: 'full', created: 1,
+			services: { tables: 1, missing: [], unchecked: [] } },
+	};
+	try {
+		profilerCreateRender();
+		assert.strictEqual(els['profiler-create-title'].textContent,
+			'Profile creation report: Bench');
+		const src = els['profiler-create-source'].textContent;
+		assert.ok(src.includes('FCP/FCI check') && src.includes('Access rules (ARR) check'), src);
+		assert.ok(els['profiler-create-intro'].textContent.includes('not part of the profile'),
+			els['profiler-create-intro'].textContent);
+		assert.strictEqual(els['profiler-create-close-btn'].classList.has('hidden'), true);
+		assert.strictEqual(els['profiler-create-discard-btn'].classList.has('hidden'), false);
+		assert.strictEqual(els['profiler-create-open-btn'].classList.has('hidden'), false);
+	} finally {
+		delete global.document;
+		delete global.t;
+		_profilerCreate = null;
+	}
+});
+
+test('a snapshot scan saves the snapshot before it shows the report', async () => {
+	global.t = s => s;
+	const calls = [];
+	const els = {};
+	const el = id => ({ value: id === 'profiler-scan-name' ? 'Bench' : 'exact',
+		classList: { add() {}, remove() {}, toggle() {} }, disabled: false,
+		textContent: 'Value', readOnly: false, focus() {}, setAttribute() {} });
+	global.document = {
+		getElementById: id => (els[id] || (els[id] = el(id))),
+		querySelectorAll: () => [],
+	};
+	// module-scope harness functions are writable bindings; the page-only
+	// helpers of the branch are globals
+	const saved = {
+		profilerScanCard: profilerScanCard,
+		profilerTimingAccumulator: profilerTimingAccumulator,
+		profilerSnapshotIccid: profilerSnapshotIccid,
+		profilerNewId: profilerNewId,
+		profilerSetView: profilerSetView,
+		filesSwitchSubtab: filesSwitchSubtab,
+		profilerScanSetTarget: profilerScanSetTarget,
+		profilerCreateSnapshotOpen: profilerCreateSnapshotOpen,
+		snapshotsSave: global.snapshotsSave,
+		profilerScanCancel: global.profilerScanCancel,
+	};
+	profilerScanCard = async () => ({ rules: [{ path: 'MF/2FE2' }],
+		stats: { created: 1, unreadable: [], arrUnresolved: [], presentPaths: [] } });
+	profilerTimingAccumulator = () => ({ stats: () => ({}) });
+	profilerSnapshotIccid = () => '8970';
+	profilerNewId = () => 'id1';
+	profilerSetView = () => calls.push('view');
+	filesSwitchSubtab = () => calls.push('list');
+	profilerScanSetTarget = () => {};
+	profilerCreateSnapshotOpen = async (snap, stats) =>
+		calls.push('report:' + snap.name + ':' + stats.created);
+	global.snapshotsSave = () => calls.push('save:' + global.snapshots.length);
+	global.profilerScanCancel = () => calls.push('cancel');
+	global.profiles = [];
+	global.snapshots = [];
+	_profilerCreate = null;
+	const origTarget = _scanTarget;
+	const origView = profilerView;
+	_scanTarget = 'snapshot';
+	profilerView = 'list';
+	try {
+		eval(extractFunc(html, 'profilerScanStart', true));
+		await profilerScanStart();
+		assert.deepStrictEqual(calls, ['save:1', 'cancel', 'list', 'report:Bench:1']);
+		assert.strictEqual(global.snapshots.length, 1);
+		assert.strictEqual(global.snapshots[0].name, 'Bench');
+		assert.strictEqual(global.profiles.length, 0, 'no profile draft is created');
+		assert.strictEqual(_profilerCreate, null);
+	} finally {
+		profilerScanCard = saved.profilerScanCard;
+		profilerTimingAccumulator = saved.profilerTimingAccumulator;
+		profilerSnapshotIccid = saved.profilerSnapshotIccid;
+		profilerNewId = saved.profilerNewId;
+		profilerSetView = saved.profilerSetView;
+		filesSwitchSubtab = saved.filesSwitchSubtab;
+		profilerScanSetTarget = saved.profilerScanSetTarget;
+		profilerCreateSnapshotOpen = saved.profilerCreateSnapshotOpen;
+		if (saved.snapshotsSave === undefined) delete global.snapshotsSave;
+		else global.snapshotsSave = saved.snapshotsSave;
+		if (saved.profilerScanCancel === undefined) delete global.profilerScanCancel;
+		else global.profilerScanCancel = saved.profilerScanCancel;
+		delete global.document;
+		delete global.profiles;
+		delete global.snapshots;
+		delete global.t;
+		_scanTarget = origTarget;
+		profilerView = origView;
+	}
+});
+
+test('a snapshot report survives a failing services check', async () => {
+	global.t = s => s;
+	const els = {};
+	global.document = { getElementById: id => (els[id] || (els[id] = fakeProfilerEl())) };
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async () => { throw new Error('list unavailable'); };
+	_profilerCreate = null;
+	try {
+		await profilerCreateSnapshotOpen({ name: 'S', iccid: '8970' },
+			{ created: 3, unreadable: [], arrUnresolved: [], presentPaths: [] });
+		assert.strictEqual(_profilerCreate.mode, 'snapshot');
+		assert.ok(_profilerCreate.stats.services.error.includes('list unavailable'));
+		assert.ok(els['profiler-create-lists'].innerHTML.includes(
+			'The services check failed: list unavailable'),
+			els['profiler-create-lists'].innerHTML);
+		assert.strictEqual(els['profiler-create-modal'].classList.has('hidden'), false);
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+		delete global.document;
+		delete global.t;
+		_profilerCreate = null;
+	}
+});
+
+test('the snapshot report resolves the captured 8B references', async () => {
+	global.t = s => s;
+	const els = {};
+	global.document = { getElementById: id => (els[id] || (els[id] = fakeProfilerEl())) };
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async () => ({ tables: 0, missing: [], unchecked: [] });
+	const snapshot = { name: 'S', iccid: '8970', files: [
+		{ path: 'MF/7F20/6F07', name: 'EF.X', fileType: 'transparent', fciHex: CREATE_ARR_FCI },
+	] };
+	_profilerCreate = null;
+	try {
+		await profilerCreateSnapshotOpen(snapshot,
+			{ created: 1, unreadable: [], presentPaths: ['MF/7F20/6F07'] });
+		assert.strictEqual(_profilerCreate.stats.arrUnresolved.length, 1);
+		assert.strictEqual(_profilerCreate.stats.arrUnresolved[0].path, 'MF/7F20/6F07');
+		assert.strictEqual(_profilerCreate.stats.arrUnresolved[0].reason, 'no copy');
+		assert.ok(els['profiler-create-lists'].innerHTML.includes(
+			'Broken access references (1)'), els['profiler-create-lists'].innerHTML);
+		assert.ok(els['profiler-create-summary'].innerHTML.includes(
+			'Unresolved EF.ARR references'), els['profiler-create-summary'].innerHTML);
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+		delete global.document;
+		delete global.t;
+		_profilerCreate = null;
+	}
+});
+
+// ---- the check's card-health block (v4.6.0) ------------------------------
+test('the check health lists read errors, broken references and missing service files', async () => {
+	global.t = s => s;
+	const runInfo = { files: [
+		{ path: 'MF/6F07', fci_hex: CREATE_ARR_FCI },           // already a rule result
+		{ path: 'MF/6F08', fci_hex: CREATE_ARR_FCI },
+		{ path: 'MF/6F09', fci_hex: '6208820238218B026F06' },   // malformed 8B
+		{ path: 'MF/6F0A', fci_hex: '620482023821' },           // no 8B
+	] };
+	const source = { kind: 'card', arrs: async () => [], resolveArr: async () => null };
+	const results = [
+		{ path: 'MF/2FE2', checks: [], readError: { sw: '6982', error: '' } },
+		{ path: 'MF/6F07', checks: [{ label: 'accessRules', unresolved: true,
+			unresolvedRef: '6F0601', unresolvedReason: 'record out of range' }] },
+	];
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async () => ({ tables: 1, missing: [
+		{ service: 'FDN', table: 'UST', role: 'EF.FDN', path: 'ADF.USIM/6F3B' }], unchecked: [] });
+	try {
+		const health = await profilerHealthCompute({ rules: [{ path: 'MF/2FE2' }, { path: 'MF/6F07' }] },
+			source, results, runInfo);
+		assert.deepStrictEqual(health.unreadable.map(x => x.path), ['MF/2FE2']);
+		assert.strictEqual(health.unreadable[0].sw, '6982');
+		// the rule result's reason wins; the walk adds the other two files
+		assert.deepStrictEqual(health.arrUnresolved.map(x => x.path),
+			['MF/6F07', 'MF/6F08', 'MF/6F09']);
+		assert.strictEqual(health.arrUnresolved[0].reason, 'record out of range');
+		assert.strictEqual(health.arrUnresolved[1].reason, 'no copy');
+		assert.strictEqual(health.arrUnresolved[2].reason, 'malformed');
+		assert.strictEqual(health.services.missing.length, 1);
+		assert.strictEqual(profilerHealthIssueCount(health), 5);
+		const html = profilerHealthHtml(health);
+		assert.ok(html.includes('Card issues (informational) (5)'), html);
+		assert.ok(html.includes('Unreadable files (1)'), html);
+		assert.ok(html.includes('Broken access references (3)'), html);
+		assert.ok(html.includes('Missing files for enabled services (1)'), html);
+		assert.ok(!html.includes('MF/6F0A'), 'a file without 8B contributes nothing');
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+		profilerRunInfo = null;
+		delete global.t;
+	}
+});
+
+test('a clean check hides the health block and shows no count', async () => {
+	global.t = s => s;
+	const runInfo = { files: [] };
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async () => ({ tables: 1, missing: [], unchecked: [] });
+	try {
+		const health = await profilerHealthCompute({ rules: [] },
+			{ kind: 'card', arrs: async () => [] }, [], runInfo);
+		assert.strictEqual(profilerHealthIssueCount(health), 0);
+		assert.strictEqual(profilerHealthHtml(health), '');
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+		profilerRunInfo = null;
+		delete global.t;
+	}
+});
+
+test('a failed extra walk skips the services check in the health block', async () => {
+	global.t = s => s;
+	const runInfo = { files: [], error: 'card gone mid-walk' };
+	let called = 0;
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async () => {
+		called += 1;
+		return { tables: 1, missing: [{ service: 'X', table: 'UST', path: 'P' }], unchecked: [] };
+	};
+	try {
+		const health = await profilerHealthCompute({ rules: [] }, { kind: 'card' }, [], runInfo);
+		assert.strictEqual(called, 0, 'the services check is skipped on an incomplete set');
+		assert.strictEqual(health.services, null);
+		assert.strictEqual(profilerHealthIssueCount(health), 0);
+		assert.strictEqual(profilerHealthHtml(health), '');
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+		profilerRunInfo = null;
+		delete global.t;
+	}
+});
+
+test('a services-check error is shown in the health block', async () => {
+	global.t = s => s;
+	const runInfo = { files: [] };
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async () => { throw new Error('list unavailable'); };
+	try {
+		const health = await profilerHealthCompute({ rules: [] }, { kind: 'card' }, [], runInfo);
+		assert.strictEqual(health.services.error, 'list unavailable');
+		assert.strictEqual(profilerHealthIssueCount(health), 1);
+		const html = profilerHealthHtml(health);
+		assert.ok(html.includes('The services check failed: list unavailable'), html);
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+		profilerRunInfo = null;
+		delete global.t;
+	}
+});
+
+test('the health reference finder resolves copies and skips files without 8B', async () => {
+	const arr = [{ fid: '6F06', path: 'ADF.USIM/6F06', records: ['8001019000'] }];
+	// an AID-rooted path folds onto the symbolic copy
+	assert.deepStrictEqual(await profilerHealthArrRefs(
+		[{ path: 'A0000000871002/6F07', fciHex: CREATE_ARR_FCI }], arr, undefined), []);
+	// no copy, malformed and no-8B files
+	const refs = await profilerHealthArrRefs([
+		{ path: 'MF/7F20/6F07', fciHex: CREATE_ARR_FCI },
+		{ path: 'MF/6F09', fciHex: '6208820238218B026F06' },
+		{ path: 'MF/6F0A', fciHex: '620482023821' },
+	], [], undefined);
+	assert.deepStrictEqual(refs.map(r => r.path), ['MF/7F20/6F07', 'MF/6F09']);
+	assert.strictEqual(refs[0].reason, 'no copy');
+	assert.strictEqual(refs[1].reason, 'malformed');
+});
+
+test('profilerRunRule records a refused read in readError', async () => {
+	// the card-health block reads the rule results' readError (v4.6.0); pin the
+	// fields the rule itself produces, not a hand-seeded fake
+	const source = {
+		kind: 'card',
+		select: async () => ({ exists: true, name: 'EF.SUME', file_type: 'transparent',
+			file_size: 2, record_len: null, num_of_rec: null, fci_hex: null }),
+		read: async () => ({ success: false, sw: '6982',
+			error: 'security status not satisfied' }),
+		arrs: async () => [],
+	};
+	const res = await profilerRunRule({ path: 'MF/7F20/6F54', fileType: 'transparent',
+		fileSize: 2, fciMode: 'type_size',
+		content: { mode: 'exact', kind: 'transparent', expected: 'AABB' } }, source);
+	assert.strictEqual(res.status, 'fail');
+	assert.deepStrictEqual(res.readError,
+		{ sw: '6982', error: 'security status not satisfied' });
+	assert.ok(res.checks.some(c => c.label === 'content' && !c.ok), 'the content check fails');
+});
+
+test('profilerRunRule records a thrown read in readError', async () => {
+	const source = {
+		kind: 'card',
+		select: async () => ({ exists: true, name: 'EF.SUME', file_type: 'transparent',
+			file_size: 2, record_len: null, num_of_rec: null, fci_hex: null }),
+		read: async () => { throw new Error('card went away'); },
+		arrs: async () => [],
+	};
+	const res = await profilerRunRule({ path: 'MF/7F20/6F54', fileType: 'transparent',
+		fileSize: 2, fciMode: 'type_size',
+		content: { mode: 'exact', kind: 'transparent', expected: 'AABB' } }, source);
+	assert.strictEqual(res.status, 'error');
+	assert.deepStrictEqual(res.readError, { error: 'card went away' });
+});
+
+test('the check-time unresolved access check carries its reference and reason', async () => {
+	const source = {
+		kind: 'card',
+		select: async () => ({ exists: true, name: 'EF.SUME', file_type: 'transparent',
+			file_size: 0, record_len: null, num_of_rec: null, fci_hex: CREATE_ARR_FCI }),
+		arrs: async () => [],
+	};
+	const res = await profilerRunRule({ path: 'MF/7F20/6F54', fileType: 'transparent',
+		fileSize: 0, fciMode: 'type_size',
+		accessRules: { unresolved: true, ref: '6F0601', reason: 'record out of range',
+			expected: [] } }, source);
+	assert.strictEqual(res.status, 'error');
+	const c = res.checks.find(x => x.label === 'accessRules');
+	assert.strictEqual(c.unresolved, true);
+	assert.strictEqual(c.unresolvedRef, '6F0601');
+	assert.strictEqual(c.unresolvedReason, 'record out of range');
+});
+
+test('a live check reports a rule file 8B without an access block, like a snapshot', async () => {
+	// v4.6.0 parity: the live walk excludes the profile's files, so before the
+	// rule results carried their selected FCI a live check skipped the 8B of a
+	// file whose rule had no access block while a snapshot check saw it.
+	global.t = s => s;
+	const FCI = CREATE_ARR_FCI;
+	const rule = { type: 'file', path: 'MF/7F20/6F54', fileType: 'transparent',
+		fileSize: 0, fciMode: 'type_size' };       // no accessRules block
+	const liveSource = {
+		kind: 'card',
+		select: async () => ({ exists: true, name: 'EF.SUME', file_type: 'transparent',
+			file_size: 0, record_len: null, num_of_rec: null, fci_hex: FCI, fci_form: null }),
+		arrs: async () => [],
+		resolveArr: async () => null,
+	};
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async () => ({ tables: 1, missing: [], unchecked: [] });
+	try {
+		const res = await profilerRunRule(rule, liveSource);
+		assert.strictEqual(res.fciHex, FCI, 'the rule result carries the selected FCI');
+		const live = await profilerHealthCompute({ rules: [rule] }, liveSource, [res],
+			{ files: [] });
+		assert.deepStrictEqual(live.arrUnresolved.map(x => x.path), ['MF/7F20/6F54']);
+		assert.strictEqual(live.arrUnresolved[0].reason, 'no copy');
+		// the snapshot check sees the same captured file and agrees
+		const snapshot = { files: [{ path: 'MF/7F20/6F54', name: 'EF.SUME',
+			fileType: 'transparent', fileSize: 0, fciHex: FCI }] };
+		const snapSource = profilerSnapshotSource(snapshot);
+		const snapRes = await profilerRunRule(rule, snapSource);
+		const snap = await profilerHealthCompute({ rules: [rule] }, snapSource, [snapRes],
+			{ files: [] });
+		assert.deepStrictEqual(snap.arrUnresolved.map(x => x.path), ['MF/7F20/6F54']);
+		assert.strictEqual(snap.arrUnresolved[0].reason, 'no copy');
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+		delete global.t;
+	}
+});
+
+test('the health dedupe folds AID-rooted and symbolic spellings of one path', async () => {
+	// AID-rooted rule result and the symbolic walk entry are one file: the
+	// rule result wins and no duplicate is listed.  A rule result without an
+	// FCI contributes nothing (the rule's own failure is reported by its
+	// checks).
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async () => ({ tables: 1, missing: [], unchecked: [] });
+	try {
+		const health = await profilerHealthCompute({ rules: [] },
+			{ kind: 'card', arrs: async () => [], resolveArr: async () => null },
+			[{ path: 'A0000000871002/6F06', fciHex: null }],
+			{ files: [] });
+		assert.deepStrictEqual(health.arrUnresolved, []);
+		assert.ok(health.services && !health.services.error, 'the services check runs');
+		const dedupe = await profilerHealthCompute({ rules: [] },
+			{ kind: 'card', arrs: async () => [], resolveArr: async () => null },
+			[{ path: 'A0000000871002/6F07', fciHex: CREATE_ARR_FCI },
+				{ path: 'ADF.USIM/6F07', fciHex: CREATE_ARR_FCI }],
+			{ files: [{ path: 'ADF.USIM/6F07', fci_hex: CREATE_ARR_FCI }] });
+		assert.deepStrictEqual(dedupe.arrUnresolved.map(x => x.path), ['A0000000871002/6F07']);
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+	}
+});
+
+test('the health reference finder skips a GSM-form file and a rule result without an FCI', async () => {
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async () => ({ tables: 0, missing: [], unchecked: [] });
+	try {
+		// unit: a TS 51 011 GSM file information has no FCP/'8B' concept and is
+		// skipped even when its bytes would parse as a BER reference
+		const gsm = await profilerHealthArrRefs([
+			{ path: 'MF/7F20/6F07', fciHex: CREATE_ARR_FCI, fciForm: 'gsm' },
+			{ path: 'MF/7F20/6F08', fciHex: CREATE_ARR_FCI, fciForm: null },
+		], [], undefined);
+		assert.deepStrictEqual(gsm.map(r => r.path), ['MF/7F20/6F08']);
+		// compute: the same through a rule result, and a result without an FCI
+		// must not occupy its path and hide the walk entry that has one
+		const source = { kind: 'card', arrs: async () => [], resolveArr: async () => null };
+		const gsmHealth = await profilerHealthCompute({ rules: [] }, source,
+			[{ path: 'MF/7F20/6F07', fciHex: CREATE_ARR_FCI, fciForm: 'gsm' }], { files: [] });
+		assert.deepStrictEqual(gsmHealth.arrUnresolved, []);
+		const walk = await profilerHealthCompute({ rules: [] }, source,
+			[{ path: 'MF/7F20/6F07', fciHex: null }],
+			{ files: [{ path: 'MF/7F20/6F07', fci_hex: CREATE_ARR_FCI }] });
+		assert.deepStrictEqual(walk.arrUnresolved.map(x => x.path), ['MF/7F20/6F07']);
+		assert.strictEqual(walk.arrUnresolved[0].reason, 'no copy');
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+	}
+});
+
+test('a snapshot check forwards the snapshot and resolves its captured copy', async () => {
+	global.t = s => s;
+	const snapshot = { files: [
+		{ path: 'ADF.USIM/6F06', name: 'EF.ARR', fileType: 'linear fixed',
+		  recordLen: 5, numRecords: 1,
+		  content: { kind: 'record', records: [{ num: 1, data: '8001019000' }] } },
+		{ path: 'ADF.USIM/6F07', name: 'EF.IMSI', fileType: 'transparent', fciHex: CREATE_ARR_FCI },
+	] };
+	const runInfo = { files: [{ path: 'ADF.USIM/6F07', name: 'EF.IMSI' }] };
+	const source = profilerSnapshotSource(snapshot);
+	let captured = null;
+	const origServices = global.profilerCreationServices;
+	global.profilerCreationServices = async (stats, kind, snap) => {
+		captured = { stats: stats, kind: kind, snap: snap };
+		return { tables: 1, missing: [], unchecked: [] };
+	};
+	try {
+		const health = await profilerHealthCompute({ rules: [] }, source, [], runInfo);
+		assert.strictEqual(captured.kind, 'snapshot');
+		assert.strictEqual(captured.snap, snapshot);
+		assert.ok(captured.stats.presentPaths.includes('ADF.USIM/6F07'),
+			captured.stats.presentPaths.join(','));
+		// the captured EF.ARR copy resolves the 8B reference: no broken ref
+		assert.deepStrictEqual(health.arrUnresolved, []);
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+		profilerRunInfo = null;
+		delete global.t;
+	}
+});
+
+test('the results summary and the health block show the issues', () => {
+	global.t = s => s;
+	const els = {};
+	global.document = { getElementById: id => (els[id] || (els[id] = { textContent: '', innerHTML: '' })) };
+	global.pysimCustomFiles = [];
+	profilerResults = [{ path: 'MF/2FE2', status: 'pass', checks: [] }];
+	profilerResultsHeader = { kind: 'profile', from: 'P', to: '8970' };
+	profilerResultsLabels = null;
+	profilerMismatchOnly = false;
+	profilerRunInfo = { files: [] };
+	profilerHealth = { unreadable: [{ path: 'MF/2FE2', sw: '6982' }],
+		arrUnresolved: [], services: { tables: 1, missing: [], unchecked: [] } };
+	try {
+		profilerRenderResultsView();
+		assert.ok(els['profiler-summary'].innerHTML.includes('Card issues: 1'),
+			els['profiler-summary'].innerHTML);
+		assert.ok(els['profiler-health'].innerHTML.includes('Card issues (informational) (1)'),
+			els['profiler-health'].innerHTML);
+		assert.ok(els['profiler-health'].innerHTML.includes('MF/2FE2'), els['profiler-health'].innerHTML);
+		// clean: no count, no block
+		profilerHealth = { unreadable: [], arrUnresolved: [],
+			services: { tables: 1, missing: [], unchecked: [] } };
+		profilerRenderResultsView();
+		assert.strictEqual(els['profiler-summary'].innerHTML.includes('Card issues:'), false);
+		assert.strictEqual(els['profiler-health'].innerHTML, '');
+	} finally {
+		delete global.document;
+		delete global.pysimCustomFiles;
+		delete global.t;
+		profilerResults = null;
+		profilerResultsHeader = null;
+		profilerRunInfo = null;
+		profilerHealth = null;
+	}
+});
+
+test('the health computation never changes the rule verdicts', async () => {
+	global.t = s => s;
+	const els = {};
+	global.document = { getElementById: id => (els[id] || (els[id] = { textContent: '', innerHTML: '' })) };
+	global.pysimCustomFiles = [];
+	const origSetView = profilerSetView;
+	profilerSetView = () => {};
+	const source = {
+		kind: 'card',
+		select: async () => ({ exists: true, name: 'EF.ICCID', file_type: 'transparent',
+			file_size: 2, record_len: null, num_of_rec: null, fci_hex: null }),
+		read: async () => ({ success: true, data: 'AABB' }),
+		extraFiles: async () => [{ path: 'MF/6F07', name: 'EF.IMSI' }],
+		arrs: async () => [],
+	};
+	const rule = { type: 'file', path: 'MF/2FE2', name: 'EF.ICCID', fileType: 'transparent',
+		fileSize: 2, fciMode: 'type_size',
+		content: { mode: 'exact', kind: 'transparent', expected: 'AABB' } };
+	const origServices = global.profilerCreationServices;
+	const run = async () => {
+		await profilerRunProfile({ name: 'P', rules: [rule] }, source,
+			{ kind: 'profile', from: 'P', to: '8970' }, null,
+			{ expected: 'P', actual: '8970', prefix: true });
+		return profilerResults.map(r => ({
+			path: r.path, status: r.status,
+			checks: r.checks.map(c => c.label + ':' + c.ok) }));
+	};
+	try {
+		eval(extractFunc(html, 'profilerRunProfile', true));
+		global.profilerCreationServices = async () => ({ tables: 1, missing: [
+			{ service: 'FDN', table: 'UST', path: 'ADF.USIM/6F3B' }], unchecked: [] });
+		const withIssues = await run();
+		assert.ok(profilerHealthIssueCount(profilerHealth) > 0);
+		global.profilerCreationServices = async () => { throw new Error('boom'); };
+		const withError = await run();
+		assert.deepStrictEqual(withIssues, withError);
+	} finally {
+		if (origServices === undefined) delete global.profilerCreationServices;
+		else global.profilerCreationServices = origServices;
+		profilerSetView = origSetView;
+		delete global.document;
+		delete global.pysimCustomFiles;
+		delete global.t;
+		profilerResults = null;
+		profilerResultsHeader = null;
+		profilerResultsLabels = null;
+		profilerRunInfo = null;
+		profilerHealth = null;
 	}
 });
 

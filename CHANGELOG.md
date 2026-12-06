@@ -9,6 +9,65 @@ every change carries a descriptive commit message.
 
 ## [Unreleased]
 
+## [4.6.0] — 2026-12-06
+
+### Added
+
+- **The snapshot creation report.**  After a card snapshot is saved, the scan
+  shows the same informational issue review the profile creation report has:
+  the files captured, the unreadable files (a contents read the card refused),
+  the unresolved `EF.ARR` references (the captured FCP's `8B` could not be
+  resolved, so that access policy cannot be verified later), the service
+  tables read and the missing files of the services the card itself declares
+  as enabled.  The report reuses the creation modal in a snapshot mode (title,
+  source line and intro adjusted), is shown after `filesSwitchSubtab(
+  'snapshots')` and has **one Close button** - there is no abort or cancel:
+  the snapshot is already saved.  A services-check failure is shown as a note
+  and never blocks.
+- **The profile check's card-health block.**  A profile check now computes an
+  informational health block for the checked source (live card or snapshot),
+  shown under the extra-file block: the rule results' read errors, the
+  unresolved access references (the rules' own, plus the checked files' `8B`
+  references resolved against the source's ARR copies, deduplicated by path
+  with the rule result winning) and the missing service files (reusing the
+  creation report's services check; a snapshot decodes its captured tables, a
+  live card reads them once per session - up to four reads, cached for the
+  session).  The block is
+  collapsible, hidden when there are no issues, and adds `Card issues: N` to
+  the results summary only when N > 0.  A failed extra-file walk skips the
+  services check (the incomplete present set must not report false misses) -
+  the extra block already names the failure.  The verdict, aspects and
+  per-rule statuses are never touched; the snapshot comparison keeps its
+  fail-on-extra contract and gets no health block.
+
+### Changed
+
+- The profile-creation report's four issue blocks moved into the shared
+  `profilerIssueBlocksHtml(health)` renderer; the creation report's output is
+  unchanged and the check's health block lists the same markup.
+
+### Fixed
+
+- **The snapshot creation report's unreadable files were always empty.**  The
+  snapshot scan's file builder took no stats object, so a contents read the
+  card refused (live: `EF.SUME` answering `6982`) was discarded - the entry
+  was stored with `content: null` but `stats.unreadable` stayed `[]` and the
+  report showed *Unreadable files 0*.  The builder now records the refused
+  read (its status word) and a thrown read (its message) in
+  `stats.unreadable`, exactly like the profile scan; a *successful* read of a
+  zero-length file is not unreadable (it keeps `content: null` silently).
+- **Live and snapshot checks evaluate the same `8B` references.**  The check's
+  whole-source `8B` pass used only the extra-file walk, which excludes the
+  profile's own files - so a file whose rule carried no access block (a
+  pre-4.5.0 profile, `arrMode: 'none'`, or `enabled: false`) never had its
+  `8B` evaluated live, while a snapshot check saw every captured file.  The
+  rule results now carry their selected FCI (`fciHex`/`fciForm`; no extra
+  SELECT) and feed the pass together with the walk entries, deduplicated by
+  the canonical path (`profilerCanonPath`) with the rule result's unresolved
+  reason winning.  The check computes from its caller's walk result (passed
+  explicitly, not the module global), so an overlapping check cannot feed the
+  wrong walk.
+
 ## [4.5.0] — 2026-12-06
 
 ### Added
