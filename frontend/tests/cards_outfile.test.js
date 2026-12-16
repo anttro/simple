@@ -102,6 +102,14 @@ test('the Cards view wires the outfile button, the input and the panel', () => {
 	assert.match(html, /<input type="file" id="cards-outfile"[^>]*onchange="cardsOutfileFile\(this\)"/);
 	assert.match(html, /<div id="cards-outfile-panel"/);
 	assert.match(html, /'Import outfile': 'Импорт outfile'/);   // the term stays untranslated
+	// v4.6.1: the panel and the status line appear above the list, right under
+	// the buttons - not off-screen below a long preset list
+	const pick = html.indexOf('cardsOutfilePick()');
+	const io = html.indexOf('id="cards-io"');
+	const panel = html.indexOf('id="cards-outfile-panel"');
+	const list = html.indexOf('id="cards-list"');
+	assert.ok(pick > 0 && io > pick && panel > io && list > panel,
+		'cards-io and the outfile panel must sit between the buttons and #cards-list');
 });
 
 test('the preview and the import both post the outfile endpoint', () => {

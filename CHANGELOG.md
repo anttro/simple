@@ -9,6 +9,17 @@ every change carries a descriptive commit message.
 
 ## [Unreleased]
 
+## [4.6.1] — 2026-12-16
+
+### Changed
+
+- **The outfile import panel opens above the preset list.**  The import button
+  sits at the top of the Cards tab, but the preview panel was rendered below
+  the preset table - with a long list the form appeared off-screen after the
+  file was picked.  The panel now sits directly under the button row, above
+  `#cards-list`; the file-operation status line (`cards-io`, e.g. "Imported N
+  cards") moved up with it so the result stays visible too.
+
 ## [4.6.0] — 2026-12-06
 
 ### Added

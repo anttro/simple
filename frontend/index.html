@@ -1728,6 +1728,11 @@
 			<button onclick="document.getElementById('cards-file').click()" class="px-3 py-2 text-sm rounded border border-gray-300 dark:border-slate-600 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-300" data-l10n="Import from file">Import from file</button>
 			<button onclick="cardsOutfilePick()" class="px-3 py-2 text-sm rounded border border-gray-300 dark:border-slate-600 hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-300" data-l10n="Import outfile">Import outfile</button>
 		</div>
+		<!-- The outfile panel and the file-operation status sit above the list
+		     (v4.6.1): the buttons are at the top, so the panel appears right
+		     where the operator is looking instead of below a long preset list. -->
+		<div id="cards-io" class="hidden mt-2 mb-2 text-xs text-gray-500 dark:text-slate-400"></div>
+		<div id="cards-outfile-panel" class="hidden mt-3 mb-3 p-3 border border-gray-200 dark:border-slate-700 rounded"></div>
 		<div id="cards-list" class="overflow-x-auto">
 			<table class="w-full text-sm">
 				<thead><tr>
@@ -1743,8 +1748,6 @@
 		</div>
 		<input type="file" id="cards-file" accept=".json,application/json" class="hidden" onchange="cardsImportFile(this)">
 		<input type="file" id="cards-outfile" accept=".out,.txt,text/plain" class="hidden" onchange="cardsOutfileFile(this)">
-		<div id="cards-io" class="hidden mt-2 text-xs text-gray-500 dark:text-slate-400"></div>
-		<div id="cards-outfile-panel" class="hidden mt-3 p-3 border border-gray-200 dark:border-slate-700 rounded"></div>
 		</div>
 
 		<!-- ===== preset editor ===== -->
@@ -2060,7 +2063,7 @@
 // ===== Version =====
 // Single source of truth for the PWA version: shown in the header and used
 // by the server version check in pysimConnect().
-const SIMPLE_VERSION = '4.6.0';
+const SIMPLE_VERSION = '4.6.1';
 document.getElementById('app-version').textContent = 'v' + SIMPLE_VERSION;
 
 // ===== view history (the browser Back/Forward buttons) =====
