@@ -19,6 +19,15 @@ every change carries a descriptive commit message.
   file was picked.  The panel now sits directly under the button row, above
   `#cards-list`; the file-operation status line (`cards-io`, e.g. "Imported N
   cards") moved up with it so the result stays visible too.
+- **The help pages (EN and RU) are back in sync with the current layout.**
+  The Files tree controls (Sort / Expand all / Collapse all / Filter /
+  Probe all files), the Card reader fieldset layout (Reader, side-by-side Card
+  and PIN / ADM), the profile flows and report-before-editor order, the scan
+  dialog option order and labels, the preset-mismatch warnings below the
+  selectors, the Cards list header buttons and the outfile panel location,
+  the RAM operation order and its Batch optgroup, the Services Refresh
+  button, the SCP81 Reset to defaults button, the TAR table's Keyset column,
+  the snapshot summary header and the Simulator pill order are documented.
 
 ## [4.6.0] — 2026-12-06
 
