@@ -2063,7 +2063,7 @@
 // ===== Version =====
 // Single source of truth for the PWA version: shown in the header and used
 // by the server version check in pysimConnect().
-const SIMPLE_VERSION = '4.6.1';
+const SIMPLE_VERSION = '4.6.2';
 document.getElementById('app-version').textContent = 'v' + SIMPLE_VERSION;
 
 // ===== view history (the browser Back/Forward buttons) =====
@@ -24653,9 +24653,12 @@ function fcpInt(hex) { return hex ? parseInt(hex, 16) : 0; }
 function fcpFileDescriptor(v) {
 	if (!v) return '';
 	const fd = parseInt(v.substr(0, 2), 16);
-	// TS 102 221 11.1.1.4.3 Table 11.5 (p. 91): b8 RFU, b7 shareable,
-	// b6-b4 file type, b3-b1 structure.  ISO 7816-4 Table 14 differs (it adds
-	// linear-variable / TLV rows); the ETSI/3GPP table wins.
+	// TS 102 221 11.1.1.4.3 Table 11.5 (p. 91): b8 = 1 is the RFU row for the
+	// whole descriptor byte (the remaining bits are not defined), so neither
+	// the shareable bit nor the file type/structure is decoded.  With b8 = 0:
+	// b7 shareable, b6-b4 file type, b3-b1 structure.  ISO 7816-4 Table 14
+	// differs (it adds linear-variable / TLV rows); the ETSI/3GPP table wins.
+	if (fd & 0x80) return 'RFU (' + v.substr(0, 2) + ')';
 	const parts = [(fd & 0x40) ? 'shareable' : 'not shareable'];
 	const cat = (fd >> 3) & 0x07;   // b6-b4
 	const st = fd & 0x07;           // b3-b1
@@ -24709,7 +24712,9 @@ function profilerSfiRuleValue(sfi) {
 // TS 102 221 V18.4.0 §11.1.1.4.8 (p. 98): the '88' DO is the SFI.  A length-1
 // value carries it in b8..b4 (b3..b1 shall be 0); a length-0 DO means "the SFI
 // is not supported for the selected file"; when the DO is absent the SFI is
-// the 5 least significant bits of the FID (§11.1.1.4.8, ISO 7816-4 §5.3.3.1).
+// the 5 least significant bits of the FID (§11.1.1.4.8, ISO 7816-4 §5.3.3.1)
+// for an EF (Table 11.4; a DF/ADF FCP has no SFI - Table 11.3 - so it is
+// "not supported" there).
 // §8.3 "File referencing" (p. 61) defines the code as a 5-bit value 1..30
 // ("no two files under the same parent shall have the same SFI"); §8.4.3
 // (p. 64) is the use/addressing clause.  A 2G SIM's TS 51 011 file information
@@ -24751,8 +24756,20 @@ function fcpSfiEffective(fciHex, path, form) {
 			: ((n & 0x07) !== 0 ? 'malformed' : 'range');
 		return { value: null, source: 'unknown', detail: detail, raw: v };
 	}
-	// no '88': the effective SFI is FID & 0x1F, from the FCI's '83' else the
-	// rule path's last 4-hex segment
+	// no '88': the FID-lsb fallback is an EF rule (Table 11.4 lists '88' only
+	// for EFs; Table 11.3 MF/DF/ADF has none, and §8.4.3 scopes the SFI to an
+	// EF within a DF).  A DF/ADF descriptor (b6-b4 = 111, b3-b1 = 000, b8 = 0)
+	// has no SFI -> not supported; otherwise the effective SFI is FID & 0x1F,
+	// from the FCI's '83' else the rule path's last 4-hex segment
+	const desc = top('82');
+	if (desc) {
+		const dv = String(desc.value || '');
+		if (dv.length >= 2) {
+			const fd = parseInt(dv.substr(0, 2), 16);
+			if (!(fd & 0x80) && ((fd >> 3) & 0x07) === 0x07 && (fd & 0x07) === 0x00)
+				return { value: null, source: 'not-supported' };
+		}
+	}
 	const fidItem = top('83');
 	let fid = fidItem ? String(fidItem.value || '').toUpperCase() : '';
 	if (!/^[0-9A-F]{4}$/.test(fid)) {
@@ -25301,12 +25318,23 @@ function fcpParseTlvs(hex) {
 	while (i < hex.length) {
 		const remaining = hex.length - i;
 		if (remaining < 2) { error = 'Truncated at offset ' + (i / 2) + ': incomplete tag'; break; }
-		const tag = hex.substr(i, 2);
 		let tagBytes = 2;
-		if ((parseInt(tag, 16) & 0x1F) === 0x1F) {
-			tagBytes = 4;
-			if (remaining < 4) { error = 'Truncated at offset ' + (i / 2) + ': incomplete 2-byte tag'; break; }
+		if ((parseInt(hex.substr(i, 2), 16) & 0x1F) === 0x1F) {
+			// BER high-tag-number form: continuation octets while bit 8 is set.
+			let pos = i + 2;
+			let terminated = false;
+			while (pos + 2 <= hex.length) {
+				const octet = parseInt(hex.substr(pos, 2), 16);
+				pos += 2;
+				tagBytes += 2;
+				if (!(octet & 0x80)) { terminated = true; break; }
+			}
+			if (!terminated) {
+				error = 'Truncated at offset ' + (i / 2) + ': incomplete tag';
+				break;
+			}
 		}
+		const tag = hex.substr(i, tagBytes);
 		if (remaining < tagBytes + 2) { error = 'Truncated at offset ' + (i / 2) + ': incomplete TLV header'; break; }
 		const lb = parseInt(hex.substr(i + tagBytes, 2), 16);
 		const nLen = lb < 128 ? 0 : (lb & 0x7F);
@@ -25340,12 +25368,18 @@ function fcpDecode(hex) {
 			body = '';
 		} else {
 			const r = parseBerLen(h, 2);
-			const consumed = 2 + r.consumed;
-			const avail = h.length - consumed;
-			template = first;
-			body = h.substr(consumed, Math.min(r.len * 2, Math.max(avail, 0)));
-			if (r.len * 2 > avail) error = 'TLV ' + first + ' declares ' + r.len + ' bytes, only ' + Math.floor(Math.max(avail, 0) / 2) + ' available';
-			else if (consumed + r.len * 2 < h.length) error = 'Trailing data after TLV ' + first;
+			if (!(r.len >= 0)) {
+				// indefinite (0x80) or otherwise bad length form
+				error = 'Invalid length form in TLV ' + first;
+				body = '';
+			} else {
+				const consumed = 2 + r.consumed;
+				const avail = h.length - consumed;
+				template = first;
+				body = h.substr(consumed, Math.min(r.len * 2, Math.max(avail, 0)));
+				if (r.len * 2 > avail) error = 'TLV ' + first + ' declares ' + r.len + ' bytes, only ' + Math.floor(Math.max(avail, 0) / 2) + ' available';
+				else if (consumed + r.len * 2 < h.length) error = 'Trailing data after TLV ' + first;
+			}
 		}
 		if (template === '6F' && body) {
 			const inner = fcpParseTlvs(body);

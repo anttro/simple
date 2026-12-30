@@ -235,6 +235,39 @@ class TlvSequenceTests(unittest.TestCase):
         self.assertEqual(tlv.ber_tlv_list(b'\x80\x01\xaa\x8b\x81'),
                          [(0x80, b'\xaa')])
 
+    def test_ber_tlv_scan_reports_partial_items_and_the_first_error(self):
+        items, error, consumed = tlv.ber_tlv_scan(
+            b'\x80\x01\xaa\x82\x02\x11\x22')
+        self.assertEqual(items, [(0x80, b'\xaa'), (0x82, b'\x11\x22')])
+        self.assertEqual((error, consumed), ('', 7))
+        # truncated value: earlier items kept, offset names the failing TLV
+        items, error, consumed = tlv.ber_tlv_scan(
+            b'\x80\x01\xaa\x8b\x05\x01')
+        self.assertEqual(items, [(0x80, b'\xaa')])
+        self.assertEqual(error, 'TLV 8B declares 5 bytes, only 1 available')
+        self.assertEqual(consumed, 3)
+        # truncated long-form length
+        items, error, consumed = tlv.ber_tlv_scan(b'\x8b\x82\x01')
+        self.assertEqual(items, [])
+        self.assertEqual(error, 'Truncated length field at offset 1')
+        self.assertEqual(consumed, 0)
+        # indefinite length form is invalid
+        items, error, consumed = tlv.ber_tlv_scan(b'\x80\x80')
+        self.assertEqual(items, [])
+        self.assertEqual(error, 'Invalid length form at offset 1')
+        # incomplete trailing tag
+        items, error, consumed = tlv.ber_tlv_scan(b'\x80\x01\xaa\x8b')
+        self.assertEqual(items, [(0x80, b'\xaa')])
+        self.assertEqual(error, 'Truncated at offset 3: incomplete tag')
+        self.assertEqual(consumed, 3)
+        # BER long form (81) and a multi-octet tag
+        items, error, consumed = tlv.ber_tlv_scan(b'\x80\x81\x02\xaa\xbb')
+        self.assertEqual((items, error, consumed),
+                         ([(0x80, b'\xaa\xbb')], '', 5))
+        items, error, consumed = tlv.ber_tlv_scan(b'\xbf\x43\x01\x01')
+        self.assertEqual((items, error, consumed),
+                         ([(0xBF43, b'\x01')], '', 4))
+
     def test_comprehension_data_keeps_one_octet_tags(self):
         # With multi_byte_tags=False a 0xBF octet stays tag 0xBF.
         data = b'\xbf\x01\x00\x01\x01\x01'

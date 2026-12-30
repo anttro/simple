@@ -233,8 +233,8 @@ class PsTemplateTests(unittest.TestCase):
         self.assertIsNone(fcp.parse_fcp(TRANSPARENT_FCP).ps_template)
 
     def test_a_c6_inside_an_fci_template_reaches_the_fcp(self):
-        # Some cards wrap the FCP in an FCI (6F -> 62 -> C6): the flattening
-        # path of _data_objects must surface the PS template too.
+        # Some cards wrap the FCP in an FCI (6F -> 62 -> C6): the template
+        # unwrapping in parse_fcp must surface the PS template too.
         data = fci_template(ber(0x62, ber(0x82, FD_DF)
                                 + ber(0xC6, bytes.fromhex('9001C0830101'))))
         info = fcp.parse_fcp(data)
@@ -269,6 +269,251 @@ class PsTemplateTests(unittest.TestCase):
 
     def test_the_helper_is_exported(self):
         self.assertIn('ps_reference_enabled', fcp.__all__)
+
+
+class FcpVectorTests(unittest.TestCase):
+    """Shared FCP/FCI vectors and the server-only FCP fields.
+
+    The vectors in ``frontend/tests/fcp_vectors.json`` are asserted by the
+    PWA decoder too (``frontend/tests/fcp_vectors.test.js``): the same input,
+    the same ``valid`` verdict (``not error and bool(objects)`` vs
+    ``fcpDecode().ok``), template, file/record fields, top-level data objects
+    and the effective SFI.  The server-only fields (``file_type``,
+    ``data_coding``, ``life_cycle_state``, ``security_attr_tag``, the error
+    messages) are checked below.  Citations: ETSI TS 102 221 V18.4.0
+    §11.1.1.3.0/§11.1.1.4 (Tables 11.3-11.5, 11.7b); ISO/IEC 7816-4:2005
+    §5.3.3 Table 11 (printed p. 19, the ``62``/``64``/``6F`` templates) and
+    Table 12 (printed p. 20, the FCP DO list).
+    """
+
+    def vectors(self):
+        path = (pathlib.Path(__file__).resolve().parents[1]
+                / 'frontend' / 'tests' / 'fcp_vectors.json')
+        with open(path, encoding='utf-8') as handle:
+            return json.load(handle)
+
+    def test_the_shared_fcp_vectors(self):
+        vectors = self.vectors()
+        self.assertGreaterEqual(len(vectors), 35)
+        for vector in vectors:
+            with self.subTest(vector['name']):
+                info = fcp.parse_fcp(vector['hex'])
+                self.assertEqual(not info.error and bool(info.objects),
+                                 vector['valid'], 'valid')
+                self.assertEqual(info.template, vector['template'], 'template')
+                self.assertEqual(info.file_size, vector['file_size'])
+                self.assertEqual(info.total_file_size,
+                                 vector['total_file_size'])
+                self.assertEqual(info.record_len, vector['record_len'])
+                self.assertEqual(info.num_of_rec, vector['num_records'])
+                self.assertEqual(info.file_identifier, vector['file_id'])
+                self.assertEqual(info.df_name, vector['df_name'])
+                self.assertEqual(info.objects, vector['dos'])
+                self.assertEqual({'value': info.sfi,
+                                  'source': info.sfi_source},
+                                 vector['sfi'])
+
+    def test_file_descriptor_classification_table_11_5(self):
+        # (descriptor byte(s), file_type, structure, shareable, data_coding)
+        cases = [
+            ('4121', 'working_ef', 'transparent', True, '21'),
+            ('4921', 'internal_ef', 'transparent', True, '21'),
+            ('3821', 'df_adf', 'no_info', False, '21'),
+            ('7821', 'df_adf', 'no_info', True, '21'),
+            ('3921', 'ber_tlv_ef', 'ber_tlv', False, '21'),
+            ('3A21', 'rfu', 'no_info', False, '21'),
+            ('1121', 'rfu', 'transparent', False, '21'),
+            # b8 set: the whole descriptor byte is the RFU row
+            ('C121', 'rfu', 'no_info', None, '21'),
+            ('8021', 'rfu', 'no_info', None, '21'),
+            # a 1-byte descriptor has no data coding byte
+            ('41', 'working_ef', 'transparent', True, None),
+            # the data coding byte is kept raw, not interpreted
+            ('4138', 'working_ef', 'transparent', True, '38'),
+        ]
+        for descriptor, file_type, structure, shareable, coding in cases:
+            with self.subTest(descriptor):
+                info = fcp.parse_fcp(
+                    fcp_template(ber(0x82, bytes.fromhex(descriptor))))
+                self.assertEqual(info.file_type, file_type)
+                self.assertEqual(info.structure, structure)
+                self.assertIs(info.shareable, shareable)
+                self.assertEqual(info.data_coding, coding)
+                self.assertEqual(info.error, '')
+
+    def test_life_cycle_status_table_11_7b(self):
+        tokens = {
+            '00': 'no_info', '01': 'creation', '03': 'initialization',
+            '05': 'operational_activated', '07': 'operational_activated',
+            '04': 'operational_deactivated', '06': 'operational_deactivated',
+            '0C': 'termination', '0D': 'termination',
+            '80': 'proprietary', '2C': 'proprietary',
+            '02': 'rfu', '08': 'rfu',
+        }
+        for value, token in tokens.items():
+            with self.subTest(value):
+                info = fcp.parse_fcp(fcp_template(
+                    ber(0x82, bytes.fromhex('4121')),
+                    ber(0x8A, bytes.fromhex(value))))
+                self.assertEqual(info.life_cycle, value)
+                self.assertEqual(info.life_cycle_state, token)
+        # absent, empty and multi-byte values have no state token
+        info = fcp.parse_fcp(fcp_template(ber(0x82, bytes.fromhex('4121'))))
+        self.assertIsNone(info.life_cycle)
+        self.assertIsNone(info.life_cycle_state)
+        info = fcp.parse_fcp(fcp_template(ber(0x8A, b'')))
+        self.assertEqual(info.life_cycle, '')
+        self.assertIsNone(info.life_cycle_state)
+        info = fcp.parse_fcp(fcp_template(ber(0x8A, b'\x05\x05')))
+        self.assertEqual(info.life_cycle, '0505')
+        self.assertIsNone(info.life_cycle_state)
+
+    def test_security_attribute_first_present_in_document_order(self):
+        info = fcp.parse_fcp(fcp_template(
+            ber(0x82, bytes.fromhex('4121')),
+            ber(0x8C, b'\x01\x02'),
+            ber(0x8B, b'\x2f\x06\x08')))
+        self.assertEqual(info.security_attr_tag, '8C')
+        self.assertEqual(info.security_attr, '0102')
+        info = fcp.parse_fcp(fcp_template(
+            ber(0xAB, b'\x80\x01\x03'),
+            ber(0x8C, b'\x01\x02')))
+        self.assertEqual((info.security_attr_tag, info.security_attr),
+                         ('AB', '800103'))
+        info = fcp.parse_fcp(fcp_template(
+            ber(0x82, bytes.fromhex('4121')),
+            ber(0x8B, b'\x2f\x06\x08')))
+        self.assertEqual((info.security_attr_tag, info.security_attr),
+                         ('8B', '2F0608'))
+        # Top-level 86/87 are ISO 7816-4 Table 12 tags, NOT TS 102 221
+        # security attributes.
+        info = fcp.parse_fcp(fcp_template(
+            ber(0x82, bytes.fromhex('4121')),
+            ber(0x86, b'\x01'), ber(0x87, b'\x00')))
+        self.assertIsNone(info.security_attr_tag)
+        self.assertIsNone(info.security_attr)
+
+    def test_objects_keep_unknown_and_iso_only_tags(self):
+        info = fcp.parse_fcp(fcp_template(
+            ber(0x80, b'\x00\x0a'),
+            ber(0x85, b'\x20'),
+            ber(0x86, b'\x01'),
+            ber(0x87, b'\x00'),
+            ber(0x8D, b'\xaa\xbb'),
+            ber(0x8E, b'\x01'),
+            ber(0xA0, b'\x01\x02'),
+            ber(0xC0, b'\x7f'),
+            # a duplicate: the first occurrence wins (as in values)
+            ber(0x80, b'\x00\x09')))
+        self.assertEqual(info.file_size, 10)
+        self.assertEqual(info.objects, {
+            '80': '000A', '85': '20', '86': '01', '87': '00',
+            '8D': 'AABB', '8E': '01', 'A0': '0102', 'C0': '7F',
+        })
+        # A5/C6 children are diagnostics, not top-level objects
+        info = fcp.parse_fcp(fcp_template(
+            ber(0x82, bytes.fromhex('4121')),
+            ber(0xA5, bytes.fromhex('8503000000')),
+            ber(0xC6, bytes.fromhex('9001C0830101'))))
+        self.assertEqual(info.objects, {
+            '82': '4121', 'A5': '8503000000', 'C6': '9001C0830101',
+        })
+        self.assertEqual(info.ps_template, '9001C0830101')
+
+    def test_error_messages_name_the_problem(self):
+        info = fcp.parse_fcp('6216800200098202412183026F078A0105880110')
+        self.assertEqual(info.error,
+                         'TLV 62 declares 22 bytes, only 18 available')
+        self.assertEqual(info.file_size, 9)
+        info = fcp.parse_fcp('62088002000982054121')
+        self.assertEqual(info.error,
+                         'TLV 82 declares 5 bytes, only 2 available')
+        self.assertEqual(info.file_size, 9)
+        self.assertIsNone(info.structure)
+        info = fcp.parse_fcp('6281')
+        self.assertEqual(info.error, 'TLV 62 has a truncated length field')
+        self.assertIsNone(info.template)
+        self.assertEqual(info.objects, {})
+        info = fcp.parse_fcp('6280')
+        self.assertEqual(info.error, 'Invalid length form in TLV 62')
+        info = fcp.parse_fcp(
+            '6212800200098202412183026F078A0105880110FF')
+        self.assertEqual(info.error, 'Trailing data after TLV 62')
+        self.assertEqual(info.file_identifier, '6F07')
+        # A5/C6 child diagnostics name their container
+        info = fcp.parse_fcp('620A82024121A50488050102')
+        self.assertEqual(
+            info.error, 'In A5: TLV 88 declares 5 bytes, only 2 available')
+        info = fcp.parse_fcp('620C82024121C606830501020304')
+        self.assertEqual(
+            info.error, 'In C6: TLV 83 declares 5 bytes, only 4 available')
+
+    def test_a5_wrapper_heuristic_still_works(self):
+        # No known FCP DO at the top level, only an A5 carrying them.
+        info = fcp.parse_fcp('620AA5088202412183026F07')
+        self.assertEqual(info.template, '62')
+        self.assertEqual(info.error, '')
+        self.assertEqual(info.file_identifier, '6F07')
+        self.assertEqual(info.structure, 'transparent')
+        self.assertEqual(info.objects, {'82': '4121', '83': '6F07'})
+        self.assertEqual((info.sfi, info.sfi_source), ('07', 'derived'))
+
+    def test_template_and_empty_input_states(self):
+        info = fcp.parse_fcp('')
+        self.assertIsNone(info.template)
+        self.assertEqual(info.error, '')
+        self.assertEqual(info.objects, {})
+        self.assertIsNone(info.sfi)
+        self.assertIsNone(info.sfi_source)
+        info = fcp.parse_fcp(b'')
+        self.assertEqual(info.error, '')
+        self.assertIsNone(info.sfi_source)
+        # invalid input (odd/non-hex strings, None, non-str/bytes) yields an
+        # all-empty Fcp with a non-empty error, never an exception
+        for value in ('6204zz', '620', 'zz', None, 123, [1, 2]):
+            with self.subTest(value=value):
+                info = fcp.parse_fcp(value)
+                self.assertEqual(info.error, 'Invalid FCP data')
+                self.assertEqual(info.raw, '')
+                self.assertIsNone(info.template)
+                self.assertEqual(info.objects, {})
+                self.assertIsNone(info.sfi)
+                self.assertIsNone(info.sfi_source)
+        # a bare data-object list parses the fields but is not an FCP template
+        info = fcp.parse_fcp('80020009')
+        self.assertIsNone(info.template)
+        self.assertEqual(info.file_size, 9)
+        self.assertEqual((info.sfi, info.sfi_source), (None, 'unknown'))
+        # a 6F wrapper without a 62 child parses the DOs with template 6F
+        info = fcp.parse_fcp('6F0B8202412183026F078A0105')
+        self.assertEqual(info.template, '6F')
+        self.assertEqual(info.file_identifier, '6F07')
+        self.assertEqual((info.sfi, info.sfi_source), (None, 'unknown'))
+
+    def test_parse_gsm_select_new_fields(self):
+        for data in (GsmSelectTests.ICCID, GsmSelectTests.ARR, '0000'):
+            with self.subTest(data):
+                info = fcp.parse_gsm_select(data)
+                self.assertEqual(info.form, 'gsm')
+                self.assertIsNone(info.template)
+                self.assertIsNone(info.sfi)
+                self.assertEqual(info.sfi_source, 'not_supported')
+                self.assertIsNone(info.file_type)
+                self.assertIsNone(info.data_coding)
+                self.assertIsNone(info.total_file_size)
+                self.assertIsNone(info.life_cycle)
+                self.assertIsNone(info.life_cycle_state)
+                self.assertIsNone(info.security_attr_tag)
+                self.assertIsNone(info.security_attr)
+                self.assertEqual(info.objects, {})
+                self.assertEqual(info.error, '')
+        # a BER answer still delegates to parse_fcp
+        info = fcp.parse_gsm_select(TRANSPARENT_FCP)
+        self.assertEqual(info.form, 'ber')
+        self.assertEqual(info.template, '62')
+        self.assertEqual(info.file_size, 16)
+        # TS 102 221 FCP: descriptor 41 21 is an EF, FID 2FE2 -> 0x02 derived
+        self.assertEqual((info.sfi, info.sfi_source), ('02', 'derived'))
 
 
 class GsmSelectTests(unittest.TestCase):

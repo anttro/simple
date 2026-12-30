@@ -17,7 +17,8 @@ They are pure and card-free testable.
 
 __all__ = [
     'BerTlv', 'ComprTlv', 'encode_ber_len', 'encode_tag',
-    'parse_ber_len', 'ber_tlv_list', 'tlv_map', 'parse_one',
+    'parse_ber_len', 'ber_tlv_list', 'ber_tlv_scan', 'tag_hex',
+    'tlv_map', 'parse_one',
 ]
 
 
@@ -214,6 +215,67 @@ class ComprTlv(BerTlv):
 
 # ---- module-level parsing --------------------------------------------------
 
+def tag_hex(tag):
+    """Upper-case hex of a BER tag number (``0x80`` -> ``'80'``)."""
+    text = '%X' % tag
+    if len(text) % 2:
+        text = '0' + text
+    return text
+
+
+def ber_tlv_scan(data, multi_byte_tags=True):
+    """Scan a BER-TLV sequence: ``(items, error, consumed)``.
+
+    ``items`` is the complete ``[(tag, value)]`` list parsed before any
+    problem; ``error`` is ``''`` for a clean parse or the first structural
+    problem (a truncated tag/length, an invalid/indefinite length form, a
+    value longer than the available bytes - the message names the tag and/or
+    the offset); ``consumed`` is the byte offset the complete items reached
+    (the start of the failing TLV when ``error`` is set).
+
+    A truncated length (the ``81``/``82`` continuation without its octets, or
+    an indefinite ``80``), a tag that ends the buffer and a value that runs
+    past the end all stop the walk instead of walking into the data (a
+    mis-read length is how the live FETCH path once indexed past the end of
+    the buffer).  Multi-octet tags (``0xBFxx``/``1F``-style continuation) are
+    consumed as one tag number; pass ``multi_byte_tags=False`` for
+    COMPREHENSION-TLV data, where bit 8 of a one-octet tag is just the CR
+    flag.
+    """
+    data = bytes(data)
+    out = []
+    off = 0
+    n = len(data)
+    while off < n:
+        start = off
+        if n - off < 2:
+            return out, 'Truncated at offset %d: incomplete tag' % off, start
+        tag, toff = _read_tag(data, off, multi_byte_tags)
+        if tag is None:
+            return out, ('Truncated at offset %d: incomplete multi-octet tag'
+                         % off), start
+        if toff >= n:
+            return out, 'Truncated at offset %d: incomplete TLV header' % off, start
+        first = data[toff]
+        if first < 0x80:
+            length = first
+            voff = toff + 1
+        else:
+            count = first & 0x7F
+            if count == 0:
+                return out, 'Invalid length form at offset %d' % toff, start
+            if toff + 1 + count > n:
+                return out, 'Truncated length field at offset %d' % toff, start
+            length = int.from_bytes(data[toff + 1:toff + 1 + count], 'big')
+            voff = toff + 1 + count
+        if voff + length > n:
+            return out, ('TLV %s declares %d bytes, only %d available'
+                         % (tag_hex(tag), length, max(n - voff, 0))), start
+        out.append((tag, data[voff:voff + length]))
+        off = voff + length
+    return out, '', off
+
+
 def ber_tlv_list(data, multi_byte_tags=True):
     """``[(tag, value)]`` of a BER-TLV sequence.
 
@@ -226,28 +288,9 @@ def ber_tlv_list(data, multi_byte_tags=True):
     ``multi_byte_tags=False`` for COMPREHENSION-TLV data, where bit 8 of a
     one-octet tag is just the CR flag.
 
-    Port of the legacy 3.x server's ``_ber_tlv_list`` plus the BER tag
-    continuation.
+    A thin wrapper over :func:`ber_tlv_scan` that discards the error/offset.
     """
-    data = bytes(data)
-    out = []
-    off = 0
-    while off + 1 < len(data):
-        tag, toff = _read_tag(data, off, multi_byte_tags)
-        if tag is None:
-            break
-        if toff >= len(data):
-            break                   # the tag ends the buffer: no length
-        tlen, voff = parse_ber_len(data, toff)
-        if data[toff] >= 0x80 and voff == toff + 1:
-            break                   # truncated (or indefinite) length form
-        if voff + tlen > len(data):
-            break
-        out.append((tag, data[voff:voff + tlen]))
-        if voff + tlen <= off:      # no forward progress: stop
-            break
-        off = voff + tlen
-    return out
+    return ber_tlv_scan(data, multi_byte_tags=multi_byte_tags)[0]
 
 
 def tlv_map(data, multi_byte_tags=True):

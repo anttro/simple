@@ -793,6 +793,10 @@ test('fcpFileDescriptor follows TS 102 221 Table 11.5 (shareable b7, structure, 
 	assert.strictEqual(fcpDo('82', '38').decoded, 'not shareable, DF/ADF');
 	assert.strictEqual(fcpDo('82', '39').decoded, 'not shareable, BER-TLV EF');
 	assert.strictEqual(fcpDo('82', '3A').decoded, 'not shareable, RFU (3A)');
+	// b8 = 1 is the RFU row for the whole descriptor byte: the lower bits
+	// (shareable/type/structure and the data coding) are not decoded.
+	assert.strictEqual(fcpDo('82', 'C1').decoded, 'RFU (C1)');
+	assert.strictEqual(fcpDo('82', 'C121').decoded, 'RFU (C1)');
 });
 
 test('power consumption voltage class E is b6 (Table 6.1 ATR coding)', () => {
@@ -2156,11 +2160,16 @@ test('fcpSfiEffective decodes the 88 DO, its absence and the GSM form', () => {
 	// length 0: "the SFI is not supported for the selected file"
 	assert.deepStrictEqual(fcpSfiEffective('62138202382183026F468A01058B032F06068800', 'A0000000871002/6F46'),
 		{ value: null, source: 'not-supported' });
-	// absent: the FID's low 5 bits (the '83' DO, else the path's FID)
-	assert.deepStrictEqual(fcpSfiEffective('62108202382183026F078A01058B032F0606', 'A0000000871002/6F07'),
+	// absent: the FID's low 5 bits (the '83' DO, else the path's FID) - an EF
+	// rule (Table 11.4); a DF/ADF FCP has no SFI (Table 11.3)
+	assert.deepStrictEqual(fcpSfiEffective('62108202412183026F078A01058B032F0606', 'A0000000871002/6F07'),
 		{ value: '07', source: 'derived' });
-	assert.deepStrictEqual(fcpSfiEffective('6207820238218A0105', 'MF/7F10/5F3A/4F3A'),
+	assert.deepStrictEqual(fcpSfiEffective('6207820241218A0105', 'MF/7F10/5F3A/4F3A'),
 		{ value: '1A', source: 'derived' });
+	// DF/ADF descriptor (b6-b4 = 111, b3-b1 = 000) without '88': not supported,
+	// never a FID-derived value
+	assert.deepStrictEqual(fcpSfiEffective('6207820238218A0105', 'MF/7F10/5F3A/4F3A'),
+		{ value: null, source: 'not-supported' });
 	// neither an FCP nor a FID: unknown (the check reports unverifiable), with
 	// the detail naming the actual cause
 	assert.deepStrictEqual(fcpSfiEffective('6203820101', 'ADF.USIM/EF.IMSI'),
@@ -2218,7 +2227,7 @@ test('the SFI setter stores a value or null (the input is 2 hex)', () => {
 test('type_size_sfi compares the effective SFI symmetrically', async () => {
 	const fciExplicit = '62138202382183026F078A01058B032F0606880138';
 	const fciZero = '62138202382183026F468A01058B032F06068800';
-	const fciDerived = '62108202382183026F078A01058B032F0606';
+	const fciDerived = '62108202412183026F078A01058B032F0606';
 	const fciBare = '6203820101';
 	const src = fci => ({
 		select: async () => ({ exists: true, file_type: 'transparent', file_size: 9,

@@ -1,0 +1,1028 @@
+[
+  {
+    "name": "transparent EF with explicit SFI, 8B reference and life cycle 05",
+    "hex": "62178202412183026F078A01058B036F060880020009880138",
+    "valid": true,
+    "template": "62",
+    "file_size": 9,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "8B": "6F0608",
+      "80": "0009",
+      "88": "38"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "linear fixed EF with record length and count",
+    "hex": "620E82054221006E0583026F3A8A0105",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": 110,
+    "num_records": 5,
+    "file_id": "6F3A",
+    "df_name": null,
+    "dos": {
+      "82": "4221006E05",
+      "83": "6F3A",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": "1A",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, linear fixed, data coding 21, record length 110, 5 records",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "cyclic EF with record length and count",
+    "hex": "620E82054621001E0383026F398A0105",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": 30,
+    "num_records": 3,
+    "file_id": "6F39",
+    "df_name": null,
+    "dos": {
+      "82": "4621001E03",
+      "83": "6F39",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": "19",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, cyclic, data coding 21, record length 30, 3 records",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "BER-TLV EF",
+    "hex": "620B8202392183026F018A0105",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F01",
+    "df_name": null,
+    "dos": {
+      "82": "3921",
+      "83": "6F01",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": "01",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "not shareable, BER-TLV EF, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "internal EF",
+    "hex": "620B8202492183026F028A0105",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F02",
+    "df_name": null,
+    "dos": {
+      "82": "4921",
+      "83": "6F02",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": "02",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, internal EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "DF/ADF without 88 has no SFI (not supported)",
+    "hex": "620B8202782183027F208A0105",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "7F20",
+    "df_name": null,
+    "dos": {
+      "82": "7821",
+      "83": "7F20",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": null,
+      "source": "not_supported"
+    },
+    "path": "MF",
+    "js_fd": "shareable, DF/ADF, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "RFU descriptor with b8 set (whole byte RFU)",
+    "hex": "620B8202C12183026F038A0105",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F03",
+    "df_name": null,
+    "dos": {
+      "82": "C121",
+      "83": "6F03",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": "03",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "RFU (C1)",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "RFU file-type row (3A)",
+    "hex": "620B82023A2183026F048A0105",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F04",
+    "df_name": null,
+    "dos": {
+      "82": "3A21",
+      "83": "6F04",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": "04",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "not shareable, RFU (3A), data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "total file size (81)",
+    "hex": "62148202412181030010008002000983026F078A0105",
+    "valid": true,
+    "template": "62",
+    "file_size": 9,
+    "total_file_size": 4096,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "81": "001000",
+      "80": "0009",
+      "83": "6F07",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "compact security attribute (8C)",
+    "hex": "62118202412183026F078A01058C0400010203",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "8C": "00010203"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "expanded security attribute (AB)",
+    "hex": "62108202412183026F078A0105AB03800103",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "AB": "800103"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "FMD template (64)",
+    "hex": "640B8202412183026F078A0105",
+    "valid": true,
+    "template": "64",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "FCI 6F wrapping an FCP 62 (effective template 62)",
+    "hex": "6F1962178202412183026F078A01058B036F060880020009880138",
+    "valid": true,
+    "template": "62",
+    "file_size": 9,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "8B": "6F0608",
+      "80": "0009",
+      "88": "38"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "FCI 6F wrapping 62 ignores a sibling 64 for the FCP fields",
+    "hex": "6F1D62178202412183026F078A01058B036F06088002000988013864028000",
+    "valid": true,
+    "template": "62",
+    "file_size": 9,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "8B": "6F0608",
+      "80": "0009",
+      "88": "38"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "FCI 6F without a 62 child (effective template 6F)",
+    "hex": "6F0B8202412183026F078A0105",
+    "valid": true,
+    "template": "6F",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": null,
+      "source": "unknown"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "explicit SFI 07",
+    "hex": "62138202412183026F078A01058B032F0606880138",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "8B": "2F0606",
+      "88": "38"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "explicit SFI 17",
+    "hex": "62138202412183026F068A01058B032F06068801B8",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F06",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F06",
+      "8A": "05",
+      "8B": "2F0606",
+      "88": "B8"
+    },
+    "sfi": {
+      "value": "17",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "explicit SFI 0A",
+    "hex": "62138202412183024F3A8A01058B032F0606880150",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "4F3A",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "4F3A",
+      "8A": "05",
+      "8B": "2F0606",
+      "88": "50"
+    },
+    "sfi": {
+      "value": "0A",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "88 length 0 means not supported",
+    "hex": "62128202412183026F468A01058B032F06068800",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F46",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F46",
+      "8A": "05",
+      "8B": "2F0606",
+      "88": ""
+    },
+    "sfi": {
+      "value": null,
+      "source": "not_supported"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "explicit 88 on a DF/ADF descriptor still wins",
+    "hex": "62138202382183026F078A01058B032F0606880138",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "3821",
+      "83": "6F07",
+      "8A": "05",
+      "8B": "2F0606",
+      "88": "38"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "not shareable, DF/ADF, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "derived SFI from the 83 FID (EF descriptor)",
+    "hex": "62108202412183026F078A01058B032F0606",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "8B": "2F0606"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "multi-octet tag (2 octets) is kept with the full tag hex",
+    "hex": "620C8202412183026F075F3A0100",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "5F3A": "00"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21"
+  },
+  {
+    "name": "multi-octet tag (4 octets) is kept with the full tag hex",
+    "hex": "620D8202412183026F07BF81820100",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "BF818201": ""
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21"
+  },
+  {
+    "name": "malformed 88 (b3-b1 set) is unknown",
+    "hex": "6203880139",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": null,
+    "df_name": null,
+    "dos": {
+      "88": "39"
+    },
+    "sfi": {
+      "value": null,
+      "source": "unknown"
+    },
+    "path": "MF"
+  },
+  {
+    "name": "out-of-range 88 (F8) is unknown",
+    "hex": "62038801F8",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": null,
+    "df_name": null,
+    "dos": {
+      "88": "F8"
+    },
+    "sfi": {
+      "value": null,
+      "source": "unknown"
+    },
+    "path": "MF"
+  },
+  {
+    "name": "88 length 2 is unknown",
+    "hex": "620488020038",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": null,
+    "df_name": null,
+    "dos": {
+      "88": "0038"
+    },
+    "sfi": {
+      "value": null,
+      "source": "unknown"
+    },
+    "path": "MF"
+  },
+  {
+    "name": "no 88 and no FID is unknown",
+    "hex": "6203820101",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": null,
+    "df_name": null,
+    "dos": {
+      "82": "01"
+    },
+    "sfi": {
+      "value": null,
+      "source": "unknown"
+    },
+    "path": "MF",
+    "js_fd": "not shareable, working EF, transparent"
+  },
+  {
+    "name": "life cycle status 00",
+    "hex": "620B8202412183026F078A0100",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "00"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "no information"
+  },
+  {
+    "name": "life cycle status 01",
+    "hex": "620B8202412183026F078A0101",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "01"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "creation"
+  },
+  {
+    "name": "life cycle status 03",
+    "hex": "620B8202412183026F078A0103",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "03"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "initialization"
+  },
+  {
+    "name": "life cycle status 05",
+    "hex": "620B8202412183026F078A0105",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "life cycle status 04",
+    "hex": "620B8202412183026F078A0104",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "04"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, deactivated"
+  },
+  {
+    "name": "life cycle status 0C",
+    "hex": "620B8202412183026F078A010C",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "0C"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "termination"
+  },
+  {
+    "name": "life cycle status 80",
+    "hex": "620B8202412183026F078A0180",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "80"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "proprietary (80)"
+  },
+  {
+    "name": "life cycle status 02",
+    "hex": "620B8202412183026F078A0102",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "02"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "RFU (02)"
+  },
+  {
+    "name": "outer declared-short keeps the available bytes and partial fields",
+    "hex": "6216800200098202412183026F078A0105880110",
+    "valid": false,
+    "template": "62",
+    "file_size": 9,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "80": "0009",
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "88": "10"
+    },
+    "sfi": {
+      "value": "02",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "inner truncated 82 keeps the earlier DOs",
+    "hex": "62088002000982054121",
+    "valid": false,
+    "template": "62",
+    "file_size": 9,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": null,
+    "df_name": null,
+    "dos": {
+      "80": "0009"
+    },
+    "sfi": {
+      "value": null,
+      "source": "unknown"
+    },
+    "path": "MF"
+  },
+  {
+    "name": "truncated outer length field (6281)",
+    "hex": "6281",
+    "valid": false,
+    "template": null,
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": null,
+    "df_name": null,
+    "dos": {},
+    "sfi": {
+      "value": null,
+      "source": "unknown"
+    },
+    "path": "MF"
+  },
+  {
+    "name": "indefinite outer length form (6280) is invalid",
+    "hex": "6280",
+    "valid": false,
+    "template": null,
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": null,
+    "df_name": null,
+    "dos": {},
+    "sfi": {
+      "value": null,
+      "source": "unknown"
+    },
+    "path": "MF"
+  },
+  {
+    "name": "trailing data after the outer template",
+    "hex": "6212800200098202412183026F078A0105880110FF",
+    "valid": false,
+    "template": "62",
+    "file_size": 9,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "80": "0009",
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "88": "10"
+    },
+    "sfi": {
+      "value": "02",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "long-form outer length (81 12) is valid",
+    "hex": "628112800200098202412183026F078A0105880110",
+    "valid": true,
+    "template": "62",
+    "file_size": 9,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "80": "0009",
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "88": "10"
+    },
+    "sfi": {
+      "value": "02",
+      "source": "explicit"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "A5 proprietary information with a child is preserved",
+    "hex": "62128202412183026F078A0105A5058503000000",
+    "valid": true,
+    "template": "62",
+    "file_size": null,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": "6F07",
+    "df_name": null,
+    "dos": {
+      "82": "4121",
+      "83": "6F07",
+      "8A": "05",
+      "A5": "8503000000"
+    },
+    "sfi": {
+      "value": "07",
+      "source": "derived"
+    },
+    "path": "MF",
+    "js_fd": "shareable, working EF, transparent, data coding 21",
+    "js_life_cycle": "operational, activated"
+  },
+  {
+    "name": "bare data-object list (no outer template)",
+    "hex": "80020009",
+    "valid": true,
+    "template": null,
+    "file_size": 9,
+    "total_file_size": null,
+    "record_len": null,
+    "num_records": null,
+    "file_id": null,
+    "df_name": null,
+    "dos": {
+      "80": "0009"
+    },
+    "sfi": {
+      "value": null,
+      "source": "unknown"
+    },
+    "path": "MF"
+  }
+]

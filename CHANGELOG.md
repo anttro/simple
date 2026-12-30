@@ -9,6 +9,43 @@ every change carries a descriptive commit message.
 
 ## [Unreleased]
 
+## [4.6.2] — 2026-12-30
+
+### Changed
+
+- **The server-side FCP/FCI parser aligned with ETSI TS 102 221 V18.4.0.**
+  `simple_server/fcp.py` now reports the outer template (`62` / `64` / `6F` /
+  bare), the Table 11.5 file-type classification (`file_type` — with a
+  descriptor byte b8 set being the whole-byte RFU row), the raw data coding
+  byte (`data_coding`, kept uninterpreted per §11.1.1.4.3), the total file
+  size (`81`), the `8A` life cycle and its Table 11.7b token, the first
+  security-attribute DO (`8B` / `8C` / `AB`) and its raw value, the effective
+  SFI and its source (`explicit` / `derived` / `not_supported` / `unknown`),
+  the top-level data objects (unknown/ISO-only tags preserved) and the first
+  structural parsing error; malformed input still keeps the partial fields
+  and never raises.  `simple_server/tlv.py` gained the checked scanner
+  (`ber_tlv_scan`) that reports the partial items and the first error;
+  `ber_tlv_list` is implemented on top of it unchanged.
+- **Shared FCP vectors** (`frontend/tests/fcp_vectors.json`, asserted by
+  `frontend/tests/fcp_vectors.test.js` and `tests/test_simple_files.py`)
+  keep the server parser and the PWA `fcpDecode`/`fcpSfiEffective` decoders
+  in step: 39 vectors covering templates, file types, record layouts,
+  security attributes, SFI states, life-cycle values and malformed inputs.
+
+### Fixed
+
+- **The file-descriptor decoder no longer reads the lower bits of a b8-set
+  descriptor byte.**  TS 102 221 Table 11.5 (p. 91) makes b8 = 1 an RFU row
+  for the whole byte; `fcpFileDescriptor` (and the server parser) now report
+  it as `RFU (XX)` with the descriptor byte not decoded (no shareable, file
+  type or structure), while the server parser still keeps the separate raw
+  data-coding byte.
+- **A DF/ADF FCP without an `88` DO has no SFI.**  The absent-`88` fallback
+  (the FID's 5 least significant bits) is an EF rule (Table 11.4; §8.4.3);
+  `fcpSfiEffective` now returns `not-supported` for a DF/ADF descriptor
+  instead of deriving a value from the FID, and the help's §6.7 SFI note
+  (EN and RU) says so.
+
 ## [4.6.1] — 2026-12-16
 
 ### Changed
