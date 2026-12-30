@@ -94,8 +94,10 @@ test('efPnnText uses the spare-bit count (TS 24.008 10.5.3.5a)', () => {
 	}
 	// UCS2 coding scheme (octet 3 bits 5-7 = 001)
 	assert.strictEqual(efPnnText(efBytes('91004d006900720061006e00640061')), 'Miranda');
-	// a final <CR> used as padding is removed (TS 23.038 6.1.2.1.1)
-	assert.strictEqual(gsm7Decode(efBytes('cdb43cec26871b'), 8), 'Miranda');
+	// SMS packing pads with zero bits only (TS 23.038 V18.0.0 §6.1.2.1.1
+	// pp. 15-16); the <CR> removal sentence is USSD packing §6.1.2.3.1 p. 19,
+	// not SMS (TS 24.008 §10.5.3.5a gives no removal rule) - preserved here.
+	assert.strictEqual(gsm7Decode(efBytes('cdb43cec26871b'), 8), 'Miranda\r');
 });
 
 test('EF decoders match the pinned spec / pySim test vectors', () => {
@@ -103,12 +105,12 @@ test('EF decoders match the pinned spec / pySim test vectors', () => {
 	assert.deepStrictEqual(efDecImsi(efBytes('082982608200002080')), { imsi: '228062800000208' });
 	assert.deepStrictEqual(efDecLi(efBytes('6465')), { languages: ['de'] });
 	assert.deepStrictEqual(efDecLi(efBytes('FFFF')), { languages: [] });
-	assert.deepStrictEqual(efDecSpn(efBytes('0147534d2d52204348ffffffffffffffff')), { show_in_hplmn: true, hide_in_oplmn: false, name: 'GSM-R CH' });
+	assert.deepStrictEqual(efDecSpn(efBytes('0147534d2d52204348ffffffffffffffff')), { display_registered_plmn_in_hplmn_or_spdi: true, display_spn_when_not_hplmn_or_spdi: true, name: 'GSM-R CH' });
 	assert.deepStrictEqual(efDecAcc(efBytes('0000')), { access_classes: [] });
 	assert.deepStrictEqual(efDecAcc(efBytes('8000')), { access_classes: [15] });
 	assert.deepStrictEqual(efDecAcc(efBytes('0001')), { access_classes: [0] });
 	assert.deepStrictEqual(efDecAcc(efBytes('8001')), { access_classes: [15, 0] });
-	assert.deepStrictEqual(efDecEcc(efBytes('19f101')), { number: '911', esc: 'police' });
+	assert.deepStrictEqual(efDecEcc(efBytes('19f1ff')), { number: '911' });
 	assert.deepStrictEqual(efDecKc(efBytes('837d783609a3858f05')), { kc: '837D783609A3858F', ksi: 0 });
 	assert.deepStrictEqual(efDecPlmnList(efBytes('22F860')), { plmns: [{ mcc: '228', mnc: '06' }] });
 	// EF.FPLMN: a FFFFFF gap in any position is skipped, not a terminator
@@ -260,6 +262,15 @@ test('EF record decoders: SMS, OPL, DIR, ARR, IMPI/SMSP', () => {
 	// EF.ARR: AM_DO 01 (read) guarded by ADM1 (TS 102 221 9.2.7 / ISO 7816-4 5.4.3.2)
 	const arr = efDecArr(efBytes('800101a40683010a950108'));
 	assert.deepStrictEqual(arr.rules, ['AM 0x01 (READ/SEARCH (EF) / DELETE FILE child (DF)): ADM1 (verify)']);
+	// ISO/IEC 7816-4:2005 §5.4.3.2 Table 23 p. 26: A7 is the NOT template
+	// carrying one or more SC_DOs (plural); the standard defines no AND/OR
+	// aggregation for several children, so they are listed neutrally.
+	assert.deepStrictEqual(efDecArr(efBytes('800101a7029000')).rules,
+		['AM 0x01 (READ/SEARCH (EF) / DELETE FILE child (DF)): NOT always']);
+	assert.deepStrictEqual(efDecArr(efBytes('800101a70490009700')).rules,
+		['AM 0x01 (READ/SEARCH (EF) / DELETE FILE child (DF)): NOT (always, never)']);
+	assert.deepStrictEqual(efDecArr(efBytes('800101a700')).rules,
+		['AM 0x01 (READ/SEARCH (EF) / DELETE FILE child (DF)): NOT ?']);
 	// Two rules: update needs PIN app1 or app2, read is always
 	assert.deepStrictEqual(
 		efDecArr(efBytes('800102a010a406830101950108a4068301029501088001019000')).rules,
@@ -359,20 +370,20 @@ test('decoder registry resolves by name first, then FID; unknown returns null', 
 	assert.strictEqual(efFidFromPath('ADF.USIM'), null);
 });
 
-test('EF.ECC (DF.GSM) decodes the Emergency Service Category like the USIM file', () => {
-	// TS 51.011 10.3.27: the category byte is the TS 24.008 10.5.135d coding,
-	// the same table the ADF.USIM file uses (bit n = service n)
-	assert.deepStrictEqual(efDecEcc(efBytes('19F104')), { number: '911', esc: 'fire brigade' });
-	assert.deepStrictEqual(efDecEcc(efBytes('19F102')), { number: '911', esc: 'ambulance' });
-	assert.deepStrictEqual(efDecEcc(efBytes('19F109')), { number: '911', esc: 'police, marine guard' });
-	// a byte without a known bit keeps its raw hex value
-	assert.deepStrictEqual(efDecEcc(efBytes('19F180')), { number: '911', esc: '0x80' });
-	// a record whose code is FF is still decoded (only an all-FF record is empty)
-	assert.deepStrictEqual(efDecEcc(efBytes('FFFF00')), { number: null, esc: '0x00' });
-	// several 3-byte records
-	assert.deepStrictEqual(efDecEcc(efBytes('19F10411F220')), {
-		numbers: [{ number: '911', esc: 'fire brigade' }, { number: '112', esc: 'manual eCall' }],
-	});
+test('EF.ECC (DF.GSM) decodes 3-byte emergency call codes with no category byte', () => {
+	// TS 51.011 V4.15.0 §10.3.27 pp. 58-59: transparent, 3n bytes (n <= 5);
+	// each code is 3 bytes = up to 6 digits (digits 1-2 in byte 1, 3-4 in
+	// byte 2, 5-6 in byte 3), unused nibbles 'F'; no category byte.
+	assert.deepStrictEqual(efDecEcc(efBytes('19F1FF')), { number: '911' });
+	assert.deepStrictEqual(efDecEcc(efBytes('11F2FF')), { number: '112' });
+	// a short code has its unused F nibbles stripped ('12' = 21 FF FF)
+	assert.deepStrictEqual(efDecEcc(efBytes('21FFFF')), { number: '12' });
+	// an all-FF record is skipped in the middle of the list
+	assert.deepStrictEqual(efDecEcc(efBytes('19F1FFFFFFFF11F2FF')),
+		{ numbers: ['911', '112'] });
+	// two 3-byte codes
+	assert.deepStrictEqual(efDecEcc(efBytes('19F1FF11F2FF')),
+		{ numbers: ['911', '112'] });
 	assert.deepStrictEqual(efDecEcc(efBytes('FFFFFFFF')), { empty: true });
 });
 
@@ -438,8 +449,9 @@ test('the decoder resolver is DF-first: EF.ECC is the SIM or the USIM file', () 
 });
 
 test('EF.ECC (USIM) decodes a X+4 record: code, alpha and service category', () => {
-	// pySim's EF_ECC vectors (TS 31.102 4.2.21): 3 BCD code bytes, the
-	// optional annex A alpha, then the category byte
+	// pySim's EF_ECC vectors (TS 31.102 V18.10.0 §4.2.21 pp. 45-46): 3 BCD
+	// code bytes, the optional annex A alpha, then the category byte
+	// (TS 24.008 §10.5.4.33 Table 10.5.135d p. 599)
 	assert.deepStrictEqual(efDecEccUsim(efBytes('19F1FF01')), { code: '911', category: 'police' });
 	assert.deepStrictEqual(efDecEccUsim(efBytes('19F3FF02')), { code: '913', category: 'ambulance' });
 	// code 112 = 11 F2 FF (odd digit count, F padded)
@@ -480,7 +492,8 @@ test('efFlatten renders fields, services and PLMNs for display', () => {
 		[['Service 5', 'Call Control by USIM']]);
 	assert.deepStrictEqual(efFlatten({ plmns: [{ mcc: '262', mnc: '01', access_tech: 'GSM' }] }),
 		[['PLMN 1', '262-01 (GSM)']]);
-	assert.deepStrictEqual(efFlatten({ show_in_hplmn: true }), [['Display the network name in HPLMN / an SPDI PLMN', 'yes']]);
+	assert.deepStrictEqual(efFlatten({ display_registered_plmn_in_hplmn_or_spdi: true }),
+		[['Display the registered PLMN name on the HPLMN / an EF.SPDI PLMN', 'yes']]);
 	assert.deepStrictEqual(efFlatten({ title: 'Menu!', icon: '0123' }), [['Title', 'Menu!'], ['Icon', '0123']]);
 });
 
@@ -526,9 +539,10 @@ test('the file manager resolves two same-named files by their parent DF', () => 
 	assert.ok(usimHtml.includes('fire brigade'));
 	pysimFsSelected = 'MF/7F20/6FB7';
 	const gsmHtml = pysimFsDecodedHtml(pysimFsFindNodeByPath(pysimFsSelected),
-		{ success: true, data: '19F104' });
-	assert.ok(gsmHtml.includes('Emergency category'));
-	assert.ok(gsmHtml.includes('fire brigade'));
+		{ success: true, data: '19F1FF' });
+	assert.ok(gsmHtml.includes('Number'));
+	assert.ok(gsmHtml.includes('911'));
+	assert.ok(!gsmHtml.includes('Emergency category'));
 	assert.ok(!gsmHtml.includes('Emergency call code'));
 });
 
@@ -541,14 +555,15 @@ test('pysimFsDecodedHtml decodes EF.ECC by the selected node\'s parent DF', () =
 	assert.ok(usimHtml.includes('Emergency call code'));
 	assert.ok(usimHtml.includes('911'));
 	assert.ok(usimHtml.includes('police'));
-	// DF.GSM's EF.ECC keeps the transparent code + category decode
+	// DF.GSM's EF.ECC is the transparent 3-byte code list (no category byte,
+	// TS 51.011 V4.15.0 §10.3.27 pp. 58-59)
 	const gsm = { name: 'DF.GSM', fid: '7F20', children: [] };
 	const gsmEcc = { name: 'EF.ECC', fid: '6FB7', parent: gsm };
 	gsm.children.push(gsmEcc);
-	const gsmHtml = pysimFsDecodedHtml(gsmEcc, { success: true, data: '19F101' });
+	const gsmHtml = pysimFsDecodedHtml(gsmEcc, { success: true, data: '19F1FF' });
 	assert.ok(gsmHtml.includes('Number'));
 	assert.ok(gsmHtml.includes('911'));
-	assert.ok(gsmHtml.includes('Emergency category'));
+	assert.ok(!gsmHtml.includes('Emergency category'));
 	assert.ok(!gsmHtml.includes('Emergency call code'));
 });
 

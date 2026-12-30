@@ -52,7 +52,13 @@ def proactive_tlvs(raw):
 
 
 def parse_other_address(value):
-    """Decode an 'Other address' TLV (21=IPv4, 57=IPv6, F0=FQDN)."""
+    """Decode an 'Other address' TLV (TS 102 223 V18.3.0 §8.58 p. 181).
+
+    Type of address '21' is IPv4 (4 octets) and '57' is IPv6 (16 octets); the
+    other type values are reserved there and return ``None`` (no FQDN type
+    exists; TS 31.111 §8.58 refers to TS 102 223, and 0xF0 is only the CR-set
+    form of the tag 70 Last Envelope, TS 101 220 Table 7.23 pp. 19-20).
+    """
     if not value:
         return None
     t = value[0]
@@ -60,8 +66,6 @@ def parse_other_address(value):
         return '.'.join(str(b) for b in value[1:5])
     if t == 0x57 and len(value) >= 17:
         return ':'.join('%x' % int.from_bytes(value[i:i + 2], 'big') for i in range(1, 17, 2))
-    if t == 0xF0:
-        return value[1:].decode('ascii', 'replace')
     return None
 
 

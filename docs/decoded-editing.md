@@ -136,7 +136,7 @@ TS 31.102) applications.  Three groups:
 
 | group | SIM | USIM | purpose |
 |---|---|---|---|
-| A — same FID + name, different format | EF.ECC 6FB7 transparent 3n (code+ESC) | EF.ECC 6FB7 linear X+4 (code+alpha+ESC) | emergency codes |
+| A — same FID + name, different format | EF.ECC 6FB7 transparent 3n (3-byte code, no category) | EF.ECC 6FB7 linear X+4 (code+alpha+category) | emergency codes |
 | A | EF.AD 6FAD 3+X (no MNC length) | EF.AD 6FAD 4+X (+ MNC length) | administrative data |
 | B — same FID, different name + format | EF.SST 6F38 (2-bit) | EF.UST 6F38 (1-bit) | service table |
 | B | EF.LP 6F05 (1 B/lang) | EF.LI 6F05 (2 B/lang) | language preference |
@@ -159,9 +159,10 @@ OPLMNwAcT/OPL/PNN/EHPLMN/FPLMN/SPDI/IMG are USIM-only (no SIM counterpart).
    codec must take the layout (ADN vs BDN) and preserve the CMI pointer.
 2. **EF.ECC is two different files, not one file with two layouts.**  They
    share the FID `6FB7` **and the name `EF.ECC`**, but live in different DFs
-   under different specs: DF.GSM — transparent 3n, code(2 BCD) + category
-   (TS 51.011 10.3.27); ADF.USIM — linear fixed X+4, code(3 BCD) + alpha
-   (Annex A) + category (TS 31.102 4.2.21).  The decoder implements the SIM
+   under different specs: DF.GSM — transparent 3n, a 3-byte digit code per
+   entry and no category byte (TS 51.011 V4.15.0 §10.3.27 pp. 58-59);
+   ADF.USIM — linear fixed X+4, code(3 BCD) + alpha (Annex A) + category
+   (TS 31.102 §4.2.21 pp. 45-46).  The decoder implements the SIM
    file only; on a USIM the alpha bytes are read as more codes.  They also
    need **different editors** (a plain code list vs a record form with a text
    alpha), so they are two registry entries, resolved by the DF context —

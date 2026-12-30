@@ -117,20 +117,23 @@ const SPN_ORIG = '0147534d2d52204348ffffffffffffffff';
 
 test('EF.SPN round-trips, and an unchanged name keeps the original coding', () => {
 	const dec = efDecSpn(efBytes(SPN_ORIG));
-	assert.deepStrictEqual(dec, { show_in_hplmn: true, hide_in_oplmn: false, name: 'GSM-R CH' });
+	assert.deepStrictEqual(dec, { display_registered_plmn_in_hplmn_or_spdi: true, display_spn_when_not_hplmn_or_spdi: true, name: 'GSM-R CH' });
 	assert.strictEqual(efEncSpn(dec, SPN_ORIG), SPN_ORIG.toUpperCase());
-	// only the condition byte changes: the text bytes are copied verbatim
-	const flags = efEncSpn({ show_in_hplmn: false, hide_in_oplmn: true, name: 'GSM-R CH' }, SPN_ORIG);
+	// only the condition byte changes: the text bytes are copied verbatim.
+	// Bit 1 = 0 (no registered PLMN name on HPLMN/SPDI), bit 2 = 1 (no
+	// service provider name outside HPLMN/SPDI) -> 0x02.
+	const flags = efEncSpn({ display_registered_plmn_in_hplmn_or_spdi: false, display_spn_when_not_hplmn_or_spdi: false, name: 'GSM-R CH' }, SPN_ORIG);
 	assert.strictEqual(flags, '02' + SPN_ORIG.slice(2).toUpperCase());
 	// a different name is re-coded (GSM-7 octets, FF padding to 16 bytes)
-	const text = efEncSpn({ show_in_hplmn: true, hide_in_oplmn: false, name: 'GSM-R CH2' }, SPN_ORIG);
+	const text = efEncSpn({ display_registered_plmn_in_hplmn_or_spdi: true, display_spn_when_not_hplmn_or_spdi: true, name: 'GSM-R CH2' }, SPN_ORIG);
 	assert.strictEqual(text.slice(0, 2), '01');
 	assert.strictEqual(text.length, 34);
 	assert.strictEqual(text.slice(2), '47534D2D5220434832FFFFFFFFFFFFFF');
 	assert.strictEqual(efDecSpn(efBytes(text)).name, 'GSM-R CH2');
 	// a character outside the GSM 7-bit alphabet goes UCS-2BE behind 0x80
+	// (absent flags read false -> both display requirements off -> 0x02)
 	const ucs = efEncSpn({ name: '\u0416' }, SPN_ORIG);
-	assert.strictEqual(ucs, '00800416' + 'FF'.repeat(13));
+	assert.strictEqual(ucs, '02800416' + 'FF'.repeat(13));
 	assert.strictEqual(efDecSpn(efBytes(ucs)).name, '\u0416');
 	assert.throws(() => efEncSpn({ name: 'A'.repeat(17) }, SPN_ORIG), /too long/);
 });
@@ -416,8 +419,10 @@ test('F1: an untouched SSC number block is copied verbatim', () => {
 
 test('F4: an untouched all-FF SPN stays all-FF', () => {
 	const ff = 'FF'.repeat(17);
-	// the model exposes the FF display bits (both set), not a blank object
-	assert.deepStrictEqual(efDecSpn(efBytes(ff)), { show_in_hplmn: true, hide_in_oplmn: true });
+	// the model exposes the FF display bits (b1=1, b2=1 -> display outside not
+	// required), not a blank object
+	assert.deepStrictEqual(efDecSpn(efBytes(ff)),
+		{ display_registered_plmn_in_hplmn_or_spdi: true, display_spn_when_not_hplmn_or_spdi: false });
 	assert.strictEqual(efEncSpn(efDecSpn(efBytes(ff)), ff), ff);
 });
 

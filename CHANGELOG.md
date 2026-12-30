@@ -9,6 +9,59 @@ every change carries a descriptive commit message.
 
 ## [Unreleased]
 
+## [4.6.3] — 2026-12-30
+
+### Fixed
+
+- **Other address `0xF0` is not an FQDN type.**  TS 102 223 V18.3.0 §8.58
+  p. 181 defines only type of address `21` (IPv4, 4 octets) and `57` (IPv6,
+  16 octets); the other values are reserved (TS 31.111 §8.58 refers to
+  TS 102 223, and `0xF0` is only the CR-set form of the tag `70` Last
+  Envelope, TS 101 220 Table 7.23 pp. 19-20).  Both `parse_other_address`
+  copies (`simple_server/proactive.py`, `simple_server/shared/httpota.py`)
+  now return `None` for the reserved types; the PWA destination-address
+  labels, the help pages (EN/RU) and the READMEs no longer name an FQDN
+  option.
+- **GET INPUT Default Text is tag `17`/`97`, not `9D`.**  TS 101 220 V18.3.0
+  Table 7.23 pp. 19-20 assigns Default Text `17`/`97`; `1D`/`9D` is the
+  3GPP-reserved BCCH channel list tag (TS 31.111 Table 9.3 also assigns
+  `1D/9D` to Data connection status).  `parse_get_input` now reads `17`
+  (matching the CR-set `97` via the tag helper); an object tagged `9D` is no
+  longer treated as Default Text (TS 102 223 §6.6.3 p. 82, §8.23 p. 167).
+- **SIM EF.ECC (DF.GSM) is 3-byte call codes with no category byte.**
+  TS 51.011 V4.15.0 §10.3.27 pp. 58-59: transparent, 3n bytes, each code is
+  3 bytes = up to 6 digits (4 bits per digit, unused nibbles `F`), no
+  service-category byte.  `efDecEcc` now decodes it that way (`{number}` /
+  `{numbers}`, all-FF records skipped, all-FF input `{empty:true}` without
+  the old `esc` objects); the USIM decoder (`TS 31.102 §4.2.21 pp. 45-46`)
+  is unchanged and its category citation now names TS 24.008 §10.5.4.33
+  Table 10.5.135d p. 599.
+- **EF.SPN display-condition names and labels follow TS 31.102 V18.10.0
+  §4.2.12 pp. 37-38.**  The decoded keys are now
+  `display_registered_plmn_in_hplmn_or_spdi` (bit 1: display of the
+  registered PLMN name required when the registered PLMN is HPLMN or in
+  EF.SPDI, §4.2.66 pp. 80-81; not OPLMN) and
+  `display_spn_when_not_hplmn_or_spdi` (true when bit 2 = 0: display of the
+  service provider name required when the registered PLMN is neither HPLMN
+  nor in EF.SPDI); the encoder maps bit 1 to `0x01` and bit 2 to `0x02` when
+  the second flag is false, preserving unchanged condition bytes.  The
+  editor schema, field labels and RU strings were renamed accordingly (no
+  OPLMN wording left).
+- **`gsm7Decode` no longer strips a trailing `<CR>`.**  SMS packing pads
+  with zero bits only and has no `<CR>` removal rule (TS 23.038 V18.0.0
+  §6.1.2.1.1 pp. 15-16); the `<CR>` padding/removal sentence is USSD packing
+  (§6.1.2.3.1 pp. 17-19, removal p. 19).  TS 24.008 §10.5.3.5a
+  Table 10.5.94 pp. 535-537 (Network Name) and TS 31.102 §4.2.58 give no
+  receiver-removal rule either.  The exact septet count still prevents a
+  phantom trailing `@`.
+- **EF.ARR `A7` (NOT) keeps every nested SC_DO.**  ISO/IEC 7816-4:2005
+  §5.4.3.2 Table 23 p. 26 defines the NOT template as carrying security
+  condition data objects (plural) and gives no AND/OR aggregation rule for
+  several children: a single condition renders `NOT <sc>` unchanged, several
+  render as a neutral `NOT (<sc1>, <sc2>)` list, and an empty `A7` stays
+  `NOT ?`.  Profiles captured with a multi-condition `A7` line keep the old
+  single-condition text and may need a re-capture.
+
 ## [4.6.2] — 2026-12-30
 
 ### Changed

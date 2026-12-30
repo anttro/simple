@@ -323,7 +323,14 @@ def item_line(item):
 # ---- BIP objects ----------------------------------------------------------
 
 def parse_other_address(value):
-    """Decode an 'Other address' object (TS 102 223 §8.58: 21 IPv4, 57 IPv6, F0 FQDN)."""
+    """Decode an 'Other address' object (TS 102 223 V18.3.0 §8.58 p. 181).
+
+    Type of address '21' is IPv4 (4 octets) and '57' is IPv6 (16 octets); the
+    other type values are reserved there and return ``None``.  No FQDN type
+    exists (TS 31.111 §8.58 refers to TS 102 223): 0xF0 is only the CR-set form
+    of the COMPREHENSION-TLV tag 70 Last Envelope (TS 101 220 Table 7.23
+    pp. 19-20).
+    """
     if not value:
         return None
     kind = value[0]
@@ -332,8 +339,6 @@ def parse_other_address(value):
     if kind == 0x57 and len(value) >= 17:
         return ':'.join('%x' % int.from_bytes(value[i:i + 2], 'big')
                         for i in range(1, 17, 2))
-    if kind == 0xF0:
-        return value[1:].decode('ascii', 'replace')
     return None
 
 
@@ -468,8 +473,13 @@ def parse_get_inkey(raw):
 def parse_get_input(raw):
     """GET INPUT (``0x23``) fields: prompt, Response length, Default Text and flags.
 
-    TS 102 223 §6.6.3, §8.6, §8.11, §8.23.  Returns ``None`` when the template
-    is not a parseable GET INPUT (no Text string).
+    TS 102 223 §6.6.3 p. 82 (GET INPUT table), §8.6, §8.11, §8.23 p. 167 (the
+    Default Text has the same coding as Text String §8.15).  TS 101 220 V18.3.0
+    Table 7.23 pp. 19-20 assigns Default Text tag ``17``/``97`` (the helper
+    matches the CR-set variant via XOR); ``1D``/``9D`` is reserved there (the
+    3GPP-reserved BCCH channel list tag, TS 31.111 Table 9.3 also assigns
+    ``1D/9D`` to Data connection status), not Default Text.  Returns ``None``
+    when the template is not a parseable GET INPUT (no Text string).
     """
     tlvs = _command_tlv_map(raw)
     text = cmd_tlv(tlvs, 0x8D)
@@ -477,7 +487,7 @@ def parse_get_input(raw):
         return None
     qual = _cmd_qualifier(tlvs)
     response_length = cmd_tlv(tlvs, 0x91)
-    default = cmd_tlv(tlvs, 0x9D)
+    default = cmd_tlv(tlvs, 0x17)
     return {
         'text': text_codec.decode_dcs_text(text),
         'min': response_length[0] if len(response_length) >= 1 else 0,

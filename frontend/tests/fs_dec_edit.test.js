@@ -124,11 +124,11 @@ test('the model is a TR value set for SPN / PLMNwAcT and record rows for ADN', (
 	const spn = efDecEditModel('EF.SPN', null, { kind: 'transparent', data: SPN_ORIG });
 	assert.strictEqual(spn.mode, 'tr');
 	assert.strictEqual(spn.entry.name, 'EF.SPN');
-	assert.deepStrictEqual(spn.values, { show_in_hplmn: true, hide_in_oplmn: false, name: 'GSM-R CH' });
-	// an all-FF SPN exposes its FF display bits (both set, no name), so an
+	assert.deepStrictEqual(spn.values, { display_registered_plmn_in_hplmn_or_spdi: true, display_spn_when_not_hplmn_or_spdi: true, name: 'GSM-R CH' });
+	// an all-FF SPN exposes its FF display bits (b1=1, b2=1, no name), so an
 	// untouched save keeps the file byte-identical
 	const emptySpn = efDecEditModel('EF.SPN', '6f46', { kind: 'transparent', data: 'FF'.repeat(17) });
-	assert.deepStrictEqual(emptySpn.values, { show_in_hplmn: true, hide_in_oplmn: true });
+	assert.deepStrictEqual(emptySpn.values, { display_registered_plmn_in_hplmn_or_spdi: true, display_spn_when_not_hplmn_or_spdi: false });
 	const plmn = efDecEditModel('EF.PLMNwAcT', null, { kind: 'transparent', data: PLMN_ORIG });
 	assert.strictEqual(plmn.values.plmns.length, 2);
 	assert.strictEqual(plmn.values.plmns[0].mcc, '262');
@@ -155,15 +155,15 @@ test('the TR form is a field grid carrying data-key inputs and the original hex'
 	assert.match(out, /class="pysim-dec-edit"/);
 	assert.match(out, /data-mode="tr"/);
 	assert.ok(out.includes('data-orig="' + SPN_ORIG + '"'));
-	assert.match(out, /data-key="show_in_hplmn" checked/);
-	assert.match(out, /data-key="hide_in_oplmn"/);
+	assert.match(out, /data-key="display_registered_plmn_in_hplmn_or_spdi" checked/);
+	assert.match(out, /data-key="display_spn_when_not_hplmn_or_spdi"/);
 	assert.match(out, /data-key="name" value="GSM-R CH"/);
 	assert.strictEqual((out.match(/class="pysim-dec-item /g) || []).length, 3);
 	assert.doesNotMatch(out, /pysim-fs-record-cb/);
 	// the form's booleans/labels go through t() and the labels are the spec
-	// bit semantics (TS 31.102 4.2.12)
-	assert.match(out, /Display the network name in HPLMN \/ an SPDI PLMN/);
-	assert.match(out, /Hide the service provider name outside HPLMN \/ the SPDI PLMNs/);
+	// bit semantics (TS 31.102 V18.10.0 §4.2.12 pp. 37-38: EF.SPDI, not OPLMN)
+	assert.match(out, /Display the registered PLMN name on the HPLMN \/ an EF\.SPDI PLMN/);
+	assert.match(out, /Display the service provider name outside the HPLMN \/ EF\.SPDI PLMNs/);
 });
 
 test('the TR list form is a row editor with per-row remove and an Add button', () => {
@@ -213,11 +213,11 @@ function fakeRoot(inputs, techs) {
 
 test('efDecCollectValues reads the DOM inputs back into the decoder shape', () => {
 	const spn = efDecCollectValues(fakeRoot({
-		show_in_hplmn: { checked: true },
-		hide_in_oplmn: { checked: false },
+		display_registered_plmn_in_hplmn_or_spdi: { checked: true },
+		display_spn_when_not_hplmn_or_spdi: { checked: false },
 		name: { value: 'GSM-R CH' },
 	}), EF_SPN_FIELDS);
-	assert.deepStrictEqual(spn, { show_in_hplmn: true, hide_in_oplmn: false, name: 'GSM-R CH' });
+	assert.deepStrictEqual(spn, { display_registered_plmn_in_hplmn_or_spdi: true, display_spn_when_not_hplmn_or_spdi: false, name: 'GSM-R CH' });
 	// a missing boolean reads false, a missing text field ''
 	assert.deepStrictEqual(efDecCollectValues(fakeRoot({}), EF_ADN_FIELDS), { name: '', number: '' });
 	const row = efDecCollectValues(fakeRoot({

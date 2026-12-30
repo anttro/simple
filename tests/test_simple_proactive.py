@@ -239,6 +239,17 @@ class DecodeCommandTests(unittest.TestCase):
         info = P.parse_get_input(LIVE_GET_INPUT)
         self.assertEqual((info['min'], info['max']), (4, 16))
         self.assertIsNone(info['default'])
+        # Default Text is tag 17/97 (TS 101 220 V18.3.0 Table 7.23 pp. 19-20;
+        # TS 102 223 §8.23 p. 167, same coding as Text String §8.15); an
+        # object tagged 9D is not Default Text (1D/9D is the 3GPP-reserved
+        # BCCH channel list tag / Data connection status, TS 31.111 Table 9.3).
+        for tag in ('17', '97'):
+            raw = cmd_raw(0x23, 0x00, bytes.fromhex('8d020041' + tag + '020042'))
+            self.assertEqual(P.parse_get_input(raw)['default'], 'B')
+            self.assertIn({'label': 'Default', 'value': 'B'},
+                          P.decode_proactive_command(0x23, raw, 0x00))
+        raw = cmd_raw(0x23, 0x00, bytes.fromhex('8d0200419d020042'))
+        self.assertIsNone(P.parse_get_input(raw)['default'])
         # max 0xFF = no maximum (TS 102 223 §8.11); a help flag is reported too
         raw = bytes.fromhex('d0118103012381820281828d020041910200ff')
         decoded = P.decode_proactive_command(0x23, raw, 0x81)
@@ -313,15 +324,16 @@ class DecodeCommandTests(unittest.TestCase):
         ])
 
     def test_other_address_forms(self):
-        # TS 102 223 §8.58: 21 IPv4, 57 IPv6, F0 FQDN.
+        # TS 102 223 V18.3.0 §8.58 p. 181: only 21 IPv4 and 57 IPv6; the
+        # other type values are reserved (no FQDN type - 0xF0 is only the
+        # CR-set form of the tag 70 Last Envelope, TS 101 220 Table 7.23).
         self.assertEqual(P.parse_other_address(bytes.fromhex('217F000001')),
                          '127.0.0.1')
         self.assertEqual(
             P.parse_other_address(bytes.fromhex('57')
                                   + bytes.fromhex('20010DB8000000000000000000000001')),
             '2001:db8:0:0:0:0:0:1')
-        self.assertEqual(P.parse_other_address(bytes.fromhex('F0') + b'localhost'),
-                         'localhost')
+        self.assertIsNone(P.parse_other_address(bytes.fromhex('F0') + b'localhost'))
         # a truncated object and an unknown address type have no decode
         self.assertIsNone(P.parse_other_address(bytes.fromhex('5700010DB8')))
         self.assertIsNone(P.parse_other_address(bytes.fromhex('2107AA')))
@@ -475,6 +487,9 @@ class TagVariantTests(unittest.TestCase):
         ('SELECT ITEM', bytes.fromhex('d00d8103012400820281828f020141'), P.parse_select_item),
         ('DISPLAY TEXT', bytes.fromhex('d00d8103012100820281828d020441'), P.parse_display_text),
         ('GET INPUT (live)', LIVE_GET_INPUT, P.parse_get_input),
+        ('GET INPUT default text',
+         cmd_raw(0x23, 0x00, bytes.fromhex('8d02004117020042')),
+         P.parse_get_input),
         ('GET INKEY', bytes.fromhex('d00e8103012204820281828d03080041'), P.parse_get_inkey),
         ('POLL INTERVAL duration', bytes.fromhex('d00d8103010300820283818402011e'), P.find_duration),
         ('SEND SHORT MESSAGE', SEND_SM_GARBAGE, P.decode_send_sm),

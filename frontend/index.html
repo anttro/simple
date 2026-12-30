@@ -324,7 +324,7 @@
 							</select></div>
 						<div><label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="Destination port (hex)">Destination port (hex)</label>
 							<input id="push-link-oc-port" oninput="pushUpdate('link')" maxlength="4" class="w-full font-mono border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800" placeholder="1F90"></div>
-						<div><label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="Destination address value (hex: 21 IPv4 / 57 IPv6 / F0 FQDN)">Destination address value (hex: 21 IPv4 / 57 IPv6 / F0 FQDN)</label>
+						<div><label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="Destination address value (hex: 21 IPv4 / 57 IPv6)">Destination address value (hex: 21 IPv4 / 57 IPv6)</label>
 							<input id="push-link-oc-addr" oninput="pushUpdate('link')" class="w-full font-mono border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800" placeholder="210A000001"></div>
 						<div><label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="NAA / APN (text)">NAA / APN (text)</label>
 							<input id="push-link-oc-apn" oninput="pushUpdate('link')" class="w-full font-mono border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800" placeholder="internet"></div>
@@ -362,7 +362,7 @@
 					<input id="push-link-port" oninput="pushUpdate('link')" maxlength="4" class="w-full font-mono border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800" placeholder="1F90"></div>
 				<div data-push-link="03"><label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="Bearer description (hex, empty = 350103)">Bearer description (hex, empty = 350103)</label>
 					<input id="push-link-bearer" oninput="pushUpdate('link')" class="w-full font-mono border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800" placeholder="350103"></div>
-				<div data-push-link="03"><label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="Destination address value (hex: 21 IPv4 / 57 IPv6 / F0 FQDN)">Destination address value (hex: 21 IPv4 / 57 IPv6 / F0 FQDN)</label>
+				<div data-push-link="03"><label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="Destination address value (hex: 21 IPv4 / 57 IPv6)">Destination address value (hex: 21 IPv4 / 57 IPv6)</label>
 					<input id="push-link-addr" oninput="pushUpdate('link')" class="w-full font-mono border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800" placeholder="210A000001"></div>
 				<div data-push-link="03"><label class="block mb-1 text-xs font-medium text-gray-500 dark:text-slate-400" data-l10n="NAA / APN (text)">NAA / APN (text)</label>
 					<input id="push-link-apn" oninput="pushUpdate('link')" class="w-full font-mono border border-gray-300 dark:border-slate-600 text-sm rounded px-2 py-1.5 dark:bg-slate-800" placeholder="internet"></div>
@@ -2063,7 +2063,7 @@
 // ===== Version =====
 // Single source of truth for the PWA version: shown in the header and used
 // by the server version check in pysimConnect().
-const SIMPLE_VERSION = '4.6.2';
+const SIMPLE_VERSION = '4.6.3';
 document.getElementById('app-version').textContent = 'v' + SIMPLE_VERSION;
 
 // ===== view history (the browser Back/Forward buttons) =====
@@ -4118,7 +4118,7 @@ function chainRamFieldsHtml(chainId, idx, row, f, uf) {
 				'<input value="' + escHtml(f.pushPort || '') + '" oninput="' + uf('pushPort') + '" class="w-full font-mono text-xs border border-gray-300 dark:border-slate-600 rounded px-2 py-1 dark:bg-slate-800" maxlength="4" placeholder="0050"></div>' +
 				'<div><label class="block text-xs text-gray-600 dark:text-slate-400 mb-0.5">Bearer description (hex, empty = 350103 default bearer)</label>' +
 				'<input value="' + escHtml(f.pushBearer || '') + '" oninput="' + uf('pushBearer') + '" class="w-full font-mono text-xs border border-gray-300 dark:border-slate-600 rounded px-2 py-1 dark:bg-slate-800" placeholder="350103"></div>' +
-				'<div><label class="block text-xs text-gray-600 dark:text-slate-400 mb-0.5">Destination address value (hex: 21+IPv4 / 57+IPv6 / F0+FQDN)</label>' +
+				'<div><label class="block text-xs text-gray-600 dark:text-slate-400 mb-0.5">Destination address value (hex: 21+IPv4 / 57+IPv6)</label>' +
 				'<input value="' + escHtml(f.pushAddr || '') + '" oninput="' + uf('pushAddr') + '" class="w-full font-mono text-xs border border-gray-300 dark:border-slate-600 rounded px-2 py-1 dark:bg-slate-800" placeholder="210A000001"></div>' +
 				'<div><label class="block text-xs text-gray-600 dark:text-slate-400 mb-0.5">Network access name / APN (text)</label>' +
 				'<input value="' + escHtml(f.pushApn || '') + '" oninput="' + uf('pushApn') + '" class="w-full font-mono text-xs border border-gray-300 dark:border-slate-600 rounded px-2 py-1 dark:bg-slate-800"></div></div>';
@@ -6309,8 +6309,11 @@ function decodePrivileges(hex) {
 
 // GSM 03.38 7-bit unpacking.  `septets` (optional) is the exact character
 // count — the Network Name coding carries the number of spare bits, so the
-// zero padding must not decode as a trailing '@'.  A final <CR> used as
-// padding (TS 23.038 6.1.2.1.1) is removed when the count is known.
+// zero padding must not decode as a trailing '@'.  SMS packing pads with zero
+// bits only (TS 23.038 V18.0.0 §6.1.2.1.1 pp. 15-16) and has no <CR>
+// removal rule; the <CR> padding/removal sentence is USSD packing (§6.1.2.3.1
+// pp. 17-19, removal p. 19), and TS 24.008 §10.5.3.5a Table 10.5.94 pp. 535-537
+// (Network Name) / TS 31.102 §4.2.58 give no receiver-removal rule either.
 function gsm7Decode(octets, septets) {
 	const bits = [];
 	for (const b of octets) {
@@ -6333,7 +6336,6 @@ function gsm7Decode(octets, septets) {
 			out += septet < GSM7_ALPHABET.length ? GSM7_ALPHABET[septet] : '?';
 		}
 	}
-	if (septets !== undefined && out.endsWith('\r')) out = out.slice(0, -1);
 	return out;
 }
 
@@ -26748,7 +26750,7 @@ const EF_FIELD_LABELS = {
 	op_mode: 'Operation mode', test_mode: 'Test mode', additional_info: 'Additional info',
 	mnc_length: 'MNC length', services: 'Services', plmns: 'PLMNs', applications: 'Applications',
 	aid: 'AID', label: 'Label', eap: 'EAP', message_ids: 'Message IDs', ranges: 'Ranges',
-	esc: 'Emergency category', indicators: 'Parameter indicators', tp_da: 'TP-DA',
+	indicators: 'Parameter indicators', tp_da: 'TP-DA',
 	sca: 'SCA', tp_pid: 'TP-PID', tp_dcs: 'TP-DCS', tp_vp: 'TP-VP', alpha: 'Alpha',
 	direction: 'Direction', status: 'Status', tpdu: 'TPDU', display_condition: 'Display condition',
 	rfu: 'RFU', ccp: 'CCP', ext: 'Extension', tag: 'Tag', hex: 'Hex', lac_range: 'LAC range',
@@ -26756,8 +26758,9 @@ const EF_FIELD_LABELS = {
 	short: 'Short name', eap_types: 'EAP types', dfs: 'DFs', uplink_nas_count: 'Uplink NAS count',
 	downlink_nas_count: 'Downlink NAS count', nas_algorithms: 'NAS algorithms', k_asme: 'K-ASME',
 	ksi_asme: 'KSI-ASME', tmsi_time: 'TMSI time', lac_range_low: 'LAC range low',
-	lac_range_high: 'LAC range high', show_in_hplmn: 'Display the network name in HPLMN / an SPDI PLMN',
-	hide_in_oplmn: 'Hide the service provider name outside HPLMN / the SPDI PLMNs',
+	lac_range_high: 'LAC range high',
+	display_registered_plmn_in_hplmn_or_spdi: 'Display the registered PLMN name on the HPLMN / an EF.SPDI PLMN',
+	display_spn_when_not_hplmn_or_spdi: 'Display the service provider name outside the HPLMN / EF.SPDI PLMNs',
 	location_update_status: 'Location update status', eps_update_status: 'EPS update status',
 	update_status: 'Update status', access_tech: 'Access technology', p_tmsi_signature: 'P-TMSI signature',
 	master: 'Master EF', iap: 'IAP (EF.IAP)', links: 'Links', files: 'Files', note: 'Note',
@@ -27072,10 +27075,18 @@ function efDecPlmnWact(b) {
 	return { plmns: plmns };
 }
 
+// EF.SPN (TS 31.102 V18.10.0 §4.2.12 pp. 37-38): b1=1 -> display of the
+// registered PLMN name required when the registered PLMN is HPLMN or a PLMN
+// in the service provider PLMN list (EF.SPDI, §4.2.66 pp. 80-81; not OPLMN);
+// b2=0 -> display of the service provider name required when the registered
+// PLMN is neither HPLMN nor in EF.SPDI; b2=1 not required; b3-b8 RFU.
 function efDecSpn(b) {
 	if (b.length < 2) return { raw: efHex(b) };
 	const cond = b[0];
-	const out = { show_in_hplmn: !!(cond & 0x01), hide_in_oplmn: !!(cond & 0x02) };
+	const out = {
+		display_registered_plmn_in_hplmn_or_spdi: !!(cond & 0x01),
+		display_spn_when_not_hplmn_or_spdi: !(cond & 0x02),
+	};
 	const text = efAnnexA(efRstripFf(b.subarray(1)));
 	if (text) out.name = text;
 	return out;
@@ -27205,36 +27216,39 @@ function efDecCbmir(b) {
 	return ranges.length ? { ranges: ranges } : { raw: efHex(b) };
 }
 
-// The Emergency Service Category byte is the same coding in both files
-// (TS 24.008 Table 10.5.135d: bit n = service n, TS 51.011 10.3.27 refers to
-// it); a byte without a known bit keeps its raw hex.
+// The USIM EF.ECC Emergency Service Category byte is the TS 24.008 §10.5.4.33
+// Table 10.5.135d p. 599 coding (bit n = service n); a byte without a known
+// bit keeps its raw hex.
 function efEccCategory(cat) {
 	const kinds = EF_ECC_CATEGORIES.filter(c => cat & c[0]).map(c => c[1]);
 	return kinds.length ? kinds.join(', ') : '0x' + cat.toString(16).toUpperCase().padStart(2, '0');
 }
 
-// TS 51.011 10.3.27 EF.ECC (DF.GSM): transparent, 3-byte records of the
-// emergency call code (2 bytes BCD) + the emergency category.  The ADF.USIM
-// file of the same name/FID is a different format - efDecEccUsim below - so
-// the registry keys the two by their DF, not by name/FID.
+// TS 51.011 V4.15.0 §10.3.27 pp. 58-59 EF.ECC (DF.GSM): transparent, 3n
+// bytes (n <= 5); each Emergency Call Code is 3 bytes = up to 6 digits, 4
+// bits per digit (digits 1-2 in byte 1, 3-4 in byte 2, 5-6 in byte 3), unused
+// nibbles 'F'; there is no service-category byte.  The ADF.USIM file of the
+// same name/FID is a different format - efDecEccUsim below - so the registry
+// keys the two by their DF, not by name/FID.
 function efDecEcc(b) {
 	if (efAllFf(b)) return { empty: true };
 	const recs = [];
 	for (let i = 0; i + 2 < b.length; i += 3) {
 		const rec = b.subarray(i, i + 3);
 		if (efAllFf(rec)) continue;
-		const digits = efSwapNibbles(efHex(rec.subarray(0, 2))).replace(/[fF]+$/, '');
-		recs.push({ number: digits || null, esc: efEccCategory(rec[2]) });
+		const digits = efSwapNibbles(efHex(rec)).replace(/[fF]+$/, '');
+		recs.push(digits || null);
 	}
 	if (!recs.length) return { raw: efHex(b) };
-	return recs.length === 1 ? recs[0] : { numbers: recs };
+	return recs.length === 1 ? { number: recs[0] } : { numbers: recs };
 }
 
-// TS 31.102 4.2.21 EF.ECC (ADF.USIM): linear fixed, one record = X+4 bytes -
-// the Emergency Call Code (3 bytes, 4 bits per digit with the digit's LSB
-// first, unused nibbles 'F'), the optional Alpha Identifier (X bytes, SMS
-// 7-bit or a UCS-2 option - efAnnexA) and the Emergency Service Category
-// (byte X+4, coded per TS 24.008's Service Category value).
+// TS 31.102 V18.10.0 §4.2.21 pp. 45-46 EF.ECC (ADF.USIM): linear fixed, one
+// record = X+4 bytes - the Emergency Call Code (3 bytes, 4 bits per digit
+// with the digit's LSB first, unused nibbles 'F'), the optional Alpha
+// Identifier (X bytes, SMS 7-bit or a UCS-2 option - efAnnexA) and the
+// mandatory Emergency Service Category (byte X+4; TS 24.008 §10.5.4.33
+// Table 10.5.135d p. 599).
 const EF_ECC_CATEGORIES = [
 	[0x01, 'police'], [0x02, 'ambulance'], [0x04, 'fire brigade'],
 	[0x08, 'marine guard'], [0x10, 'mountain rescue'],
@@ -27435,8 +27449,14 @@ function efArrSc(tlv) {
 	if (tag === 0xA0) return '(' + efTlv(v).map(x => efArrSc(x)).join(' OR ') + ')';
 	if (tag === 0xAF) return '(' + efTlv(v).map(x => efArrSc(x)).join(' AND ') + ')';
 	if (tag === 0xA7) {
-		const inner = efTlv(v)[0];
-		return 'NOT ' + (inner ? efArrSc(inner) : '?');
+		// ISO/IEC 7816-4:2005 §5.4.3.2 Table 23 p. 26: the NOT template
+		// contains security condition data objects (plural); the standard
+		// defines no AND/OR aggregation for several children, so they are
+		// kept as a neutral list (single condition: 'NOT <sc>').
+		const inner = efTlv(v);
+		if (!inner.length) return 'NOT ?';
+		if (inner.length === 1) return 'NOT ' + efArrSc(inner[0]);
+		return 'NOT (' + inner.map(x => efArrSc(x)).join(', ') + ')';
 	}
 	return '0x' + tag.toString(16).toUpperCase().padStart(2, '0') + ' ' + efHex(v);
 }
@@ -27834,7 +27854,8 @@ function efActEnc(techs) {
 	return efHex([hi, lo]);
 }
 
-// EF.SPN (TS 31.102 4.2.12): condition byte + the provider name.
+// EF.SPN (TS 31.102 V18.10.0 §4.2.12 pp. 37-38): condition byte + the
+// provider name.
 function efEncSpn(values, origHex) {
 	values = values || {};
 	const orig = efBytes(origHex || '');
@@ -27842,12 +27863,15 @@ function efEncSpn(values, origHex) {
 	const out = new Uint8Array(len);
 	out.fill(0xFF);
 	const origDec = efDecSpn(orig);
-	const sameFlags = !!values.show_in_hplmn === !!origDec.show_in_hplmn &&
-		!!values.hide_in_oplmn === !!origDec.hide_in_oplmn;
-	// unchanged display bits keep the original condition byte (spare bits
-	// included): an untouched all-FF file stays all-FF
+	const sameFlags = !!values.display_registered_plmn_in_hplmn_or_spdi === !!origDec.display_registered_plmn_in_hplmn_or_spdi &&
+		!!values.display_spn_when_not_hplmn_or_spdi === !!origDec.display_spn_when_not_hplmn_or_spdi;
+	// bit 1 (0x01) = display required on HPLMN / an EF.SPDI PLMN; bit 2
+	// (0x02) = display NOT required outside HPLMN / EF.SPDI.  Unchanged
+	// display bits keep the original condition byte (spare bits included):
+	// an untouched all-FF file stays all-FF
 	out[0] = (sameFlags && orig.length) ? orig[0]
-		: ((values.show_in_hplmn ? 0x01 : 0) | (values.hide_in_oplmn ? 0x02 : 0));
+		: ((values.display_registered_plmn_in_hplmn_or_spdi ? 0x01 : 0) |
+		   (values.display_spn_when_not_hplmn_or_spdi ? 0 : 0x02));
 	const name = values.name === undefined || values.name === null ? '' : String(values.name);
 	const origName = origDec.name || '';
 	if (name === origName) {
@@ -28767,8 +28791,8 @@ const EF_SMSP_CUSTOM = { model: efSmspModel, html: efSmspHtml, collect: efSmspCo
 // access technology checkboxes, the value being the decoder's ', '-joined
 // string).
 const EF_SPN_FIELDS = [
-	{ key: 'show_in_hplmn', label: 'Display the network name in HPLMN / an SPDI PLMN', kind: 'bool' },
-	{ key: 'hide_in_oplmn', label: 'Hide the service provider name outside HPLMN / the SPDI PLMNs', kind: 'bool' },
+	{ key: 'display_registered_plmn_in_hplmn_or_spdi', label: 'Display the registered PLMN name on the HPLMN / an EF.SPDI PLMN', kind: 'bool' },
+	{ key: 'display_spn_when_not_hplmn_or_spdi', label: 'Display the service provider name outside the HPLMN / EF.SPDI PLMNs', kind: 'bool' },
 	{ key: 'name', label: 'Name', kind: 'text' },
 ];
 
@@ -30188,8 +30212,8 @@ const LANG_RU = {
 	'The TLV tag must be one hex byte': 'Тег TLV должен состоять из одного hex-байта',
 	'No decoded editor for this file': 'Нет редактора для этого файла',
 	'No records selected — check the ones you want to update': 'Записи не выбраны — отметьте те, которые нужно обновить',
-	'Display the network name in HPLMN / an SPDI PLMN': 'Показывать имя сети в HPLMN / PLMN из SPDI',
-	'Hide the service provider name outside HPLMN / the SPDI PLMNs': 'Скрывать имя оператора вне HPLMN / PLMN из SPDI',
+	'Display the registered PLMN name on the HPLMN / an EF.SPDI PLMN': 'Показывать имя зарегистрированной PLMN в HPLMN / PLMN из EF.SPDI',
+	'Display the service provider name outside the HPLMN / EF.SPDI PLMNs': 'Показывать имя оператора вне HPLMN / PLMN из EF.SPDI',
 	'Number': 'Номер',
 	'Access technology': 'Технология доступа',
 	'Unknown access technology': 'Неизвестная технология доступа',
@@ -31028,7 +31052,7 @@ const LANG_RU = {
 	'Identification data (hex, optional; ICCID when empty)': 'Данные идентификации (hex, необязательно; при пустом — ICCID)',
 	'Extra TLVs (hex, optional)': 'Дополнительные TLV (hex, необязательно)',
 	'Bearer description (hex, empty = 350103)': 'Описание bearer (hex, пусто = 350103)',
-	'Destination address value (hex: 21 IPv4 / 57 IPv6 / F0 FQDN)': 'Значение адреса назначения (hex: 21 IPv4 / 57 IPv6 / F0 FQDN)',
+	'Destination address value (hex: 21 IPv4 / 57 IPv6)': 'Значение адреса назначения (hex: 21 IPv4 / 57 IPv6)',
 	'NAA / APN (text)': 'NAA / APN (текст)',
 	'C-APDU (TS 102 226 §9)': 'C-APDU (TS 102 226 §9)',
 	'HTTP OTA Store (SD admin params)': 'HTTP OTA Store (параметры SD)',

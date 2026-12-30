@@ -325,6 +325,16 @@ class TerminalResponseTests(unittest.TestCase):
         self.assertEqual(tr[5:9], bytes.fromhex('02028281'))
 
 
+class OtherAddressTests(unittest.TestCase):
+    def test_only_ipv4_and_ipv6_types_decode(self):
+        # TS 102 223 V18.3.0 §8.58 p. 181: 21 IPv4, 57 IPv6; the other types
+        # are reserved there (no FQDN type exists).
+        self.assertEqual(httpota.parse_other_address(bytes.fromhex('210A000001')),
+                         '10.0.0.1')
+        self.assertIsNone(
+            httpota.parse_other_address(bytes.fromhex('F0') + b'localhost'))
+
+
 class OpenChannelTests(unittest.TestCase):
     def setUp(self):
         self.peer = PeerServer()
