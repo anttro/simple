@@ -29,7 +29,11 @@ const FNS = [
 	'efDecPhase', 'efDecCbmi', 'efDecCbmir', 'efDecHpplmn', 'efDecEcc', 'efDecEccUsim', 'efEccCategory', 'efDecOpl', 'efDecAd', 'efDecAcl',
 	'efSmspDaNumber', 'efDecSmsp', 'efDecSpdi', 'efDecNai', 'efDecDir', 'efDecArr', 'efDecPnn', 'efDecAdn',
 	'pinKeyRefName', 'efArrAmLabel', 'efArrSc', 'efArrAmDo',
-	'efDecExt1', 'efDecSms', 'efDecSume', 'efPbrHex', 'efDecPbr', 'efFindDecoder', 'efFidFromPath', 'efDfFromPath', 'efDecodeBytes',
+	'efDecExt1', 'efSmsScts', 'efSmsDcsEncoding', 'efSmsVpRelative', 'efSmsAddress',
+	'efSmsUdh', 'efSmsConcat', 'efSmsGsm7Offset', 'efSmsDecodeUd',
+	'efParseSmsDeliver', 'efParseSmsSubmit', 'efParseSmsStatusReport', 'efParseSmsCommand',
+	'efDecSmsTpdu', 'efDecSms', 'efDecSume', 'efDecIciOci', 'efDecIci', 'efDecOci', 'efDecSai',
+	'efPbrHex', 'efDecPbr', 'efFindDecoder', 'efFidFromPath', 'efDfFromPath', 'efDecodeBytes',
 	'efDecodeFile', 'efDecodeHex', 'efIsRawOnly', 'efFieldLabel', 'efPrimitive', 'efFlatten',
 	'efDiffData', 'efDataSummary', 'efContentDiff', 'gsm7Decode', 'efRenderFieldsHtml',
 	'pysimFsDecodedHtml', 'pysimFsNodePath', 'pysimFsFindNodeByPath', 'profilerRenderReport', 'profilerLabelText', 'profilerResultAspects',
@@ -136,6 +140,15 @@ test('EF.SUME decodes the SET UP MENU title and icon TLVs (TS 51.011 10.3.34)', 
 	// UCS2 title: 05 09 80 00 4D 00 65 00 6E 00 75
 	assert.deepStrictEqual(efDecSume(efBytes('050980004D0065006E0075FFFFFFFF')),
 		{ title: 'Menu' });
+	// USIM COMPREHENSION-TLVs (TS 102 222 V17.1.0 §7.1 p. 27; TS 101 220
+	// V18.3.0 Table 7.23 p. 21): title 05/85, icon 1E/9E, text attribute
+	// 50/D0
+	assert.deepStrictEqual(efDecSume(efBytes('85054D656E75219E02012350020040')),
+		{ title: 'Menu!', icon: '0123', text_attribute: '0040' });
+	assert.deepStrictEqual(efDecSume(efBytes('05054D656E7521D0020040')),
+		{ title: 'Menu!', text_attribute: '0040' });
+	// unknown tag only -> raw fallback
+	assert.deepStrictEqual(efDecSume(efBytes('9901AA')), { raw: '9901AA' });
 });
 
 test('EF.PBR decodes the phonebook structure containers (TS 31.102 4.4.2.1)', () => {
@@ -294,11 +307,269 @@ test('EF record decoders: SMS, OPL, DIR, ARR, IMPI/SMSP', () => {
 	assert.strictEqual(smsp.tp_vp, '0xA9');
 	assert.strictEqual(smsp.indicators, '0xE1');
 	assert.strictEqual(smsp.tp_da, undefined);
-	// EF.SMS status byte + skip SMSC + TPDU
+	// EF.SMS status byte + skip SMSC + TPDU (the 2-byte 0000 TPDU is too
+	// short for a DELIVER, so the decoder keeps the raw bytes safely)
 	const sms = efDecSms(efBytes('030891945197109099f90000'));
 	assert.strictEqual(sms.direction, 'MT');
 	assert.strictEqual(sms.status, 'message to be read');
-	assert.strictEqual(sms.tpdu, '0000');
+	assert.strictEqual(sms.tpdu.mti, 'SMS-DELIVER');
+	assert.strictEqual(sms.tpdu.raw, '0000');
+});
+
+test('EF.SMS TPDU: SMS-DELIVER GSM7, UCS2, 8-bit and UDH + fill bits', () => {
+	// TS 23.040 §9.2.2.1 pp. 50-52: first octet 0x04 (MTI 00, TP-MMS bit2),
+	// OA 0A 91 44 55 66 77 88 (10 digits = "+4455667788"), PID 00, DCS 00,
+	// SCTS 62 80 21 41 03 00 21 (2026-08-12 14:30:00 UTC+03:00), UDL 05,
+	// then the packed GSM7 user data.
+	const deliver = (first, oa, pid, dcs, scts, udl, ud) =>
+		efDecSmsTpdu(efBytes(first + oa + pid + dcs + scts + udl + ud), 'MT');
+	// 'hello' packed GSM 7-bit (5 septets, 7 bits each, LSB first)
+	let packed = 0n, bit = 0n;
+	for (const c of 'hello') {
+		const idx = GSM7_ALPHABET.indexOf(c);
+		packed |= BigInt(idx) << bit;
+		bit += 7n;
+	}
+	let helloHex = '';
+	for (let i = 0n; i < (bit + 7n) / 8n; i++) helloHex += Number((packed >> (8n * i)) & 0xFFn).toString(16).padStart(2, '0');
+	const d = deliver('04', '0a914455667788', '00', '00', '62802141030021', '05', helloHex);
+	assert.strictEqual(d.mti, 'SMS-DELIVER');
+	assert.strictEqual(d.oa, '+4455667788');
+	assert.strictEqual(d.pid, 0);
+	assert.strictEqual(d.dcs, 0);
+	assert.strictEqual(d.encoding, 'GSM 7-bit');
+	assert.strictEqual(d.scts, '2026-08-12 14:30:00 (UTC+03:00)');
+	assert.strictEqual(d.udl, 5);
+	assert.strictEqual(d.text, 'hello');
+	// TP-MMS bit 2 = 1 means no more messages are waiting (TS 23.040 §9.2.3.2 p. 62)
+	assert.strictEqual(d.mm, true);
+	assert.strictEqual(d.lp, false);
+	assert.strictEqual(d.sri, false);
+	assert.strictEqual(d.rp, false);
+	// UCS2: DCS 0x08, UDL 4 octets -> "AB"
+	const u = deliver('04', '0a914455667788', '00', '08', '62802141030021', '04', '00410042');
+	assert.strictEqual(u.encoding, 'UCS2');
+	assert.strictEqual(u.text, 'AB');
+	// 8-bit data (DCS 0x04): payload, no text
+	const bin = deliver('04', '0a914455667788', '00', '04', '62802141030021', '03', '010203');
+	assert.strictEqual(bin.encoding, '8-bit');
+	assert.strictEqual(bin.text, undefined);
+	assert.strictEqual(bin.payload, '010203');
+	// UDH + 7-bit fill bits: TS 23.040 Figure 9.2.3.24(a) p. 73; UDHL 05,
+	// concat IE 00 03 07 02 01 (ref 7, 2 parts, part 1), UDL 0x0D, 'Hello '
+	const udh = deliver('44', '0a914455667788', '00', '00', '62802141030021', '0d',
+		'050003070201906536FB0D02');
+	assert.strictEqual(udh.udhi, true);
+	assert.strictEqual(udh.text, 'Hello ');
+	assert.deepStrictEqual(udh.concat, { reference: 7, max: 2, seq: 1 });
+	// UDH + UCS2: UDHL 05 concat IE (ref 0x12, 2 parts, part 1) + UCS2 'A'
+	// header octets = 6, UCS2 octets = 2, UDL = 8 (TS 23.040 §9.2.3.16)
+	const uc = deliver('44', '0a914455667788', '00', '08', '62802141030021', '08',
+		'0500031202010041');
+	assert.strictEqual(uc.udhi, true);
+	assert.deepStrictEqual(uc.concat, { reference: 0x12, max: 2, seq: 1 });
+	assert.strictEqual(uc.text, 'A');
+	// EF.SMS record wiring: status 03 (MT, to be read) + SMSC 08 91 94 51
+	// 97 10 90 99 F9 + the DELIVER TPDU above (TS 51.011 §10.5.3 p. 93)
+	const rec = efDecSms(efBytes('03' + '0891945197109099f9' + '04' + '0a914455667788'
+		+ '00' + '00' + '62802141030021' + '05' + helloHex + 'FF'));
+	assert.strictEqual(rec.direction, 'MT');
+	assert.strictEqual(rec.tpdu.mti, 'SMS-DELIVER');
+	assert.strictEqual(rec.tpdu.oa, '+4455667788');
+	assert.strictEqual(rec.tpdu.text, 'hello');
+});
+
+test('EF.SMS TPDU: SMS-SUBMIT relative/absolute VP and SMS-STATUS-REPORT / SMS-COMMAND', () => {
+	// SMS-SUBMIT relative VP: first octet 0x11 (MTI 01, VPF value 2 =
+	// relative, TS 23.040 §9.2.3.3 p. 63), MR 07, DA 0a914455667788, PID 00,
+	// DCS 00, VP 8F (720 min), UDL 00
+	const sub = efDecSmsTpdu(efBytes('11' + '07' + '0a914455667788' + '00' + '00' + '8f' + '00'), 'MO');
+	assert.strictEqual(sub.mti, 'SMS-SUBMIT');
+	assert.strictEqual(sub.mr, 7);
+	assert.strictEqual(sub.da, '+4455667788');
+	assert.strictEqual(sub.vp, '720 min');
+	assert.strictEqual(sub.udl, 0);
+	assert.strictEqual(sub.text, '');
+	// absolute VP: first octet 0x19 (MTI 01, VPF 11 = absolute), VP = SCTS
+	const abs = efDecSmsTpdu(efBytes('19' + '07' + '0a914455667788' + '00' + '00' + '62802141030021' + '00'), 'MO');
+	assert.strictEqual(abs.vp, '2026-08-12 14:30:00 (UTC+03:00)');
+	// enhanced VP: first octet 0x09 (MTI 01, VPF 01 = enhanced), 7 raw octets
+	const enh = efDecSmsTpdu(efBytes('09' + '07' + '0a914455667788' + '00' + '00' + '01020304050607' + '00'), 'MO');
+	assert.strictEqual(enh.vp, '01020304050607');
+	// SMS-STATUS-REPORT: MTI 10 (0x02), TP-MMS bit2 + TP-LP bit3 set -> 0x0E,
+	// MR 05, RA 0a914455667788, SCTS, DT 62802141040021, ST 00, no TP-PI
+	const sr = efDecSmsTpdu(efBytes('0e' + '05' + '0a914455667788' + '62802141030021' + '62802141040021' + '00'), 'MT');
+	assert.strictEqual(sr.mti, 'SMS-STATUS-REPORT');
+	// TP-MMS bit 2 = 1: no more messages are waiting (TS 23.040 §9.2.3.2 p. 62)
+	assert.strictEqual(sr.mm, true);
+	assert.strictEqual(sr.lp, true);
+	// TP-SRQ bit 5 = 0: result of an SMS-SUBMIT (TS 23.040 §9.2.3.26 pp. 108-109)
+	assert.strictEqual(sr.srq, 'SMS-SUBMIT');
+	assert.strictEqual(sr.mr, 5);
+	assert.strictEqual(sr.ra, '+4455667788');
+	assert.strictEqual(sr.scts, '2026-08-12 14:30:00 (UTC+03:00)');
+	assert.strictEqual(sr.dt, '2026-08-12 14:40:00 (UTC+03:00)');
+	assert.strictEqual(sr.status_code, 0);
+	// status report with TP-PI 0x05 (PID + UDL, DCS absent -> 0x00), PID 00,
+	// UDL 00 (empty text)
+	const sr2 = efDecSmsTpdu(efBytes('02' + '05' + '0a914455667788' + '62802141030021' + '62802141040021' + '00' + '05' + '00' + '00'), 'MT');
+	assert.strictEqual(sr2.pi, '05');
+	assert.strictEqual(sr2.pid, 0);
+	assert.strictEqual(sr2.dcs, 0);
+	assert.strictEqual(sr2.udl, 0);
+	assert.strictEqual(sr2.encoding, 'GSM 7-bit');
+	// status report as the result of an SMS-COMMAND: first octet 0x22
+	// (MTI 10 + TP-SRQ bit5 = 1; same direction MT as the SUBMIT report)
+	const srCmd = efDecSmsTpdu(efBytes('22' + '05' + '0a914455667788' + '62802141030021'
+		+ '62802141040021' + '00'), 'MT');
+	assert.strictEqual(srCmd.mti, 'SMS-STATUS-REPORT');
+	assert.strictEqual(srCmd.srq, 'SMS-COMMAND');
+	// SMS-COMMAND: first octet 0x22 (MTI 10 + TP-SRR bit5), MR 01, PID 00,
+	// CT 01 (cancel status report request), MN 09, DA 0691 214365,
+	// CDL 02, CD 00 03 -> 13 bytes
+	const cmd = efDecSmsTpdu(efBytes('22' + '01' + '00' + '01' + '09' + '0691214365' + '02' + '0003'), 'MO');
+	assert.strictEqual(cmd.mti, 'SMS-COMMAND');
+	assert.strictEqual(cmd.srr, true);
+	assert.strictEqual(cmd.mr, 1);
+	assert.strictEqual(cmd.pid, 0);
+	assert.strictEqual(cmd.ct, 1);
+	assert.strictEqual(cmd.mn, 9);
+	assert.strictEqual(cmd.da, '+123456');
+	assert.strictEqual(cmd.cdl, 2);
+	assert.strictEqual(cmd.cd, '0003');
+	// without a direction, the layouts distinguish the shared MTI 2
+	assert.strictEqual(efDecSmsTpdu(efBytes('0e050a914455667788628021410300216280214104002100')).mti, 'SMS-STATUS-REPORT');
+	assert.strictEqual(efDecSmsTpdu(efBytes('22010001090691214365020003')).mti, 'SMS-COMMAND');
+	// malformed never throws
+	assert.deepStrictEqual(efDecSmsTpdu(efBytes('')), { raw: '' });
+	assert.doesNotThrow(() => efDecSmsTpdu(efBytes('00')));
+	assert.doesNotThrow(() => efDecSmsTpdu(efBytes('03deadbeef')));
+	assert.strictEqual(efDecSmsTpdu(efBytes('03')).mti, 'unknown (3)');
+});
+
+test('EF.SMS TPDU: VP ladder, SCTS validation, DCS groups and malformed handling', () => {
+	assert.strictEqual(efSmsVpRelative(0), '5 min');
+	assert.strictEqual(efSmsVpRelative(143), '720 min');
+	assert.strictEqual(efSmsVpRelative(144), '750 min');
+	assert.strictEqual(efSmsVpRelative(167), '1440 min');
+	assert.strictEqual(efSmsVpRelative(168), '2 d');
+	assert.strictEqual(efSmsVpRelative(196), '30 d');
+	assert.strictEqual(efSmsVpRelative(197), '5 w');
+	assert.strictEqual(efSmsVpRelative(255), '63 w');
+	assert.strictEqual(efSmsScts(efBytes('62802141030021')), '2026-08-12 14:30:00 (UTC+03:00)');
+	assert.strictEqual(efSmsScts(efBytes('628021410300FF')), '2026-08-12 14:30:00 (UTC unknown)');
+	assert.strictEqual(efSmsScts(efBytes('62802141030029')), '2026-08-12 14:30:00 (UTC-03:00)');
+	assert.strictEqual(efSmsScts(efBytes('FF210300210021')), 'unknown');
+	assert.strictEqual(efSmsScts(efBytes('628021410300')), 'unknown');
+	assert.strictEqual(efSmsDcsEncoding(0x00), 'GSM 7-bit');
+	assert.strictEqual(efSmsDcsEncoding(0x04), '8-bit');
+	assert.strictEqual(efSmsDcsEncoding(0x08), 'UCS2');
+	// TS 23.038 §4 p. 8: reserved codings are assumed to be GSM 7-bit
+	assert.strictEqual(efSmsDcsEncoding(0x0C), 'GSM 7-bit');
+	assert.strictEqual(efSmsDcsEncoding(0x80), 'GSM 7-bit');
+	assert.strictEqual(efSmsDcsEncoding(0xB0), 'GSM 7-bit');
+	assert.strictEqual(efSmsDcsEncoding(0xC4), 'GSM 7-bit');
+	assert.strictEqual(efSmsDcsEncoding(0xE0), 'UCS2');
+	assert.strictEqual(efSmsDcsEncoding(0xF6), '8-bit');
+	assert.strictEqual(efSmsDcsEncoding(0xF0), 'GSM 7-bit');
+	// a reserved DCS decodes text (not binary payload): DCS 0x0C, UD 41 = 'A'
+	const resv = efDecSmsTpdu(efBytes('04' + '0a914455667788' + '00' + '0c'
+		+ '62802141030021' + '01' + '41'), 'MT');
+	assert.strictEqual(resv.encoding, 'GSM 7-bit');
+	assert.strictEqual(resv.text, 'A');
+	assert.strictEqual(resv.payload, undefined);
+	// TP-SCTS carries only the last two year digits; the convention is 2000+yy
+	assert.strictEqual(efSmsScts(efBytes('99802141030021')), '2099-08-12 14:30:00 (UTC+03:00)');
+	// a truncated TPDU returns the mti/raw partial, never throws
+	const short = efDecSmsTpdu(efBytes('040b9144'));
+	assert.strictEqual(short.mti, 'SMS-DELIVER');
+	assert.strictEqual(short.raw, '040B9144');
+	// 16-bit concat IE (08) in a 7-bit UDH
+	const ud = efBytes('06080412340201');
+	const udh = efSmsUdh(ud);
+	assert.deepStrictEqual(efSmsConcat(udh), { reference: 0x1234, max: 2, seq: 1 });
+});
+
+test('EF.SMS TPDU: FF data vs record padding, malformed UDH, truncated UD, TON 5 and PI', () => {
+	const padRecord = hex => hex + 'FF'.repeat(176 - hex.length / 2);
+	const sca = '03' + '0891945197109099f9';
+	const deliver = (dcs, udl, ud) => '04' + '0a914455667788' + '00' + dcs
+		+ '62802141030021' + udl + ud;
+	// full 176-byte EF.SMS record whose packed GSM7 UD ends in FF: text is
+	// 'AAAAAAAà' (8 septets -> c1 60 30 18 0c 06 ff, UDL 8, DCS 00) and the
+	// trailing FF is real user data, not record padding
+	const recA = padRecord(sca + deliver('00', '08', 'c16030180c06ff'));
+	assert.strictEqual(recA.length / 2, 176);
+	const decA = efDecSms(efBytes(recA));
+	assert.strictEqual(decA.tpdu.text, 'AAAAAAAà');
+	assert.strictEqual(decA.tpdu.udl, 8);
+	// UCS2 00 41 00 FF (DCS 08, UDL 4) padded with FF keeps U+00FF
+	const decU = efDecSms(efBytes(padRecord(sca + deliver('08', '04', '004100ff'))));
+	assert.strictEqual(decU.tpdu.text, 'A\u00ff');
+	// 8-bit payload 41 FF (DCS 04, UDL 2) padded keeps both octets
+	const decB = efDecSms(efBytes(padRecord(sca + deliver('04', '02', '41ff'))));
+	assert.strictEqual(decB.tpdu.payload, '41FF');
+	assert.strictEqual(decB.tpdu.text, undefined);
+	// status-report record padded with FF after TP-ST: no TP-PI/PID/DCS/UDL
+	const srTpdu = '02' + '05' + '0a914455667788' + '62802141030021'
+		+ '62802141040021' + '00';
+	const srPad = efDecSms(efBytes(padRecord(sca + srTpdu)));
+	assert.strictEqual(srPad.tpdu.mti, 'SMS-STATUS-REPORT');
+	assert.strictEqual(srPad.tpdu.status_code, 0);
+	assert.strictEqual(srPad.tpdu.pi, undefined);
+	assert.strictEqual(srPad.tpdu.dcs, undefined);
+	assert.strictEqual(srPad.tpdu.udl, undefined);
+	// status-report with a real TP-PI 0x07 (PID + DCS + UDL) still decodes
+	const srPi = efDecSmsTpdu(efBytes(srTpdu + '07' + '00' + '08' + '04'
+		+ '00410042' + 'FF'.repeat(8)), 'MT');
+	assert.strictEqual(srPi.pi, '07');
+	assert.strictEqual(srPi.pid, 0);
+	assert.strictEqual(srPi.dcs, 8);
+	assert.strictEqual(srPi.encoding, 'UCS2');
+	assert.strictEqual(srPi.udl, 4);
+	assert.strictEqual(srPi.text, 'AB');
+	// TP-PI extension bit 7: PI 0x81 + extension 0x02 -> PID and DCS
+	const srExt = efDecSmsTpdu(efBytes(srTpdu + '8102' + '00' + '08'), 'MT');
+	assert.strictEqual(srExt.pi, '8102');
+	assert.strictEqual(srExt.pid, 0);
+	assert.strictEqual(srExt.dcs, 8);
+	assert.strictEqual(srExt.encoding, 'UCS2');
+	assert.strictEqual(srExt.udl, undefined);
+	// SMS-COMMAND with TP-DA length 0 still consumes its TON/NPI octet
+	// (TS 23.040 §9.2.2.4 note 4)
+	const cmd0 = efDecSmsTpdu(efBytes('22010001090000020003'), 'MO');
+	assert.strictEqual(cmd0.mti, 'SMS-COMMAND');
+	assert.strictEqual(cmd0.da, '');
+	assert.strictEqual(cmd0.cdl, 2);
+	assert.strictEqual(cmd0.cd, '0003');
+	// TON 5 alphanumeric OA: Address-Length 7 (useful semi-octets), TON/NPI
+	// D1, packed 'Info' (4 septets = 28 bits -> 49 B7 F9 0D)
+	const ton5 = efDecSmsTpdu(efBytes('04' + '07D149B7F90D' + '00' + '00'
+		+ '62802141030021' + '00'), 'MT');
+	assert.strictEqual(ton5.oa, 'Info');
+	// 8-bit user data with UDH: UDHL 05 concat IE ref 7/2/1 + payload 41 FF
+	const binUdh = efDecSmsTpdu(efBytes('44' + '0a914455667788' + '00' + '04'
+		+ '62802141030021' + '08' + '05000307020141ff'), 'MT');
+	assert.strictEqual(binUdh.encoding, '8-bit');
+	assert.strictEqual(binUdh.payload, '41FF');
+	assert.strictEqual(binUdh.text, undefined);
+	assert.deepStrictEqual(binUdh.concat, { reference: 7, max: 2, seq: 1 });
+	// malformed UDH (TS 23.040 §9.2.3.24 p. 74): the whole UDH is ignored and
+	// the text is decoded per UDL from offset 0
+	assert.strictEqual(efSmsUdh(efBytes('0400030702')), null);   // IE overruns UDHL
+	assert.strictEqual(efSmsUdh(efBytes('0400010A00')), null);   // leftover octet
+	assert.strictEqual(efSmsUdh(efBytes('0500030702')), null);   // UDHL past data
+	assert.deepStrictEqual(efSmsConcat(efSmsUdh(efBytes('050003070201'))),
+		{ reference: 7, max: 2, seq: 1 });
+	const malUdh = efDecSmsTpdu(efBytes('44' + '0a914455667788' + '00' + '00'
+		+ '62802141030021' + '05' + '0400030702'), 'MT');
+	assert.strictEqual(malUdh.concat, undefined);
+	assert.strictEqual(malUdh.text, 'è@ø8 ');
+	// truncated GSM7 UD: UDL claims 10 septets but only 2 octets exist -> 'hi'
+	const trunc = efDecSmsTpdu(efBytes('04' + '0a914455667788' + '00' + '00'
+		+ '62802141030021' + '0a' + 'e834'), 'MT');
+	assert.strictEqual(trunc.udl, 10);
+	assert.strictEqual(trunc.text, 'hi');
 });
 
 test('EF.SMSP decodes the indicator bits (TS 31.102 4.2.27)', () => {
@@ -334,16 +605,19 @@ test('service tables: UST service bits and IST fallback for 6F07', () => {
 });
 
 test('EF.SST is the SIM 2-bit service table (allocated/activated)', () => {
-	// TS 51.011 10.3.7: service 2 ADN -> byte 0, pair start bit 2 (0x04
-	// allocated, 0x08 activated)
+	// TS 51.011 §10.3.7 p. 41: "first bit = 1: service allocated; first bit =
+	// 0: service not allocated, second bit has no meaning"; service 2 ADN ->
+	// byte 0, pair start bit 2 (0x04 allocated, 0x08 activated)
 	assert.deepStrictEqual(efDecSst(efBytes('0C')), { services: [
 		{ n: 2, name: 'Abbreviated Dialling Numbers (ADN)', allocated: true, activated: true },
 	] });
 	assert.deepStrictEqual(efDecSst(efBytes('04')), { services: [
 		{ n: 2, name: 'Abbreviated Dialling Numbers (ADN)', allocated: true, activated: false },
 	] });
+	// the unallocated pair is still listed when the raw second bit is set,
+	// but activation requires allocation
 	assert.deepStrictEqual(efDecSst(efBytes('08')), { services: [
-		{ n: 2, name: 'Abbreviated Dialling Numbers (ADN)', allocated: false, activated: true },
+		{ n: 2, name: 'Abbreviated Dialling Numbers (ADN)', allocated: false, activated: false },
 	] });
 	// byte 1 pair 3 (bits 6/7) = service 4 SMS; byte 0 pair 1 = service 2
 	assert.deepStrictEqual(efDecSst(efBytes('C0')), { services: [
@@ -446,6 +720,80 @@ test('the decoder resolver is DF-first: EF.ECC is the SIM or the USIM file', () 
 	// files without a collision are unaffected by the DF context
 	assert.strictEqual(efFindDecoder('EF.IMSI', '6f07', 'ADF.USIM').name, 'EF.IMSI');
 	assert.strictEqual(efFindDecoder(null, '2fe2', 'MF').name, 'EF.ICCID');
+});
+
+test('EF registry: EF.MBDN, EF.ICI, EF.OCI and DF-aware EF.SAI vs EF.PBR', () => {
+	// TS 31.102 §4.2.60 p. 75 EF.MBDN: X+14 ADN-format record (alpha, len,
+	// TON/NPI, 10 BCD bytes, CCP2, EXT6) - the same decoder as EF.ADN
+	const mbdn = efBytes('54455354' + '06' + '91' + '2143658709' + 'FF'.repeat(5) + 'FF' + 'FF');
+	assert.strictEqual(mbdn.length, 18);
+	const dm = efFindDecoder('EF.MBDN', '6fc7').fn(mbdn);
+	assert.strictEqual(dm.name, 'TEST');
+	assert.strictEqual(dm.number, '+1234567890');
+	// TS 31.102 §4.2.33 pp. 54-60 EF.ICI: X+28 (X = 2 alpha bytes here)
+	// alpha 'AB' | len 06 | TON/NPI 91 | 10 BCD bytes (21 43 65 87 09 +
+	// 5 x FF) | CCP2 03 | EXT5 04 | date/time 62 80 21 41 03 00 21 |
+	// duration 00 00 3C (60 s) | status 00 (answered) |
+	// link 00 02 05 (global, PBR 2, ADN 5)
+	const iciHex = '4142' + '06' + '91' + '2143658709' + 'FFFFFFFFFF' + '03' + '04'
+		+ '62802141030021' + '00003C' + '00' + '000205';
+	const ici = efFindDecoder('EF.ICI', '6f80').fn(efBytes(iciHex));
+	assert.strictEqual(ici.name, 'AB');
+	assert.strictEqual(ici.number, '+1234567890');
+	assert.strictEqual(ici.ccp2, 3);
+	assert.strictEqual(ici.ext5, 4);
+	assert.strictEqual(ici.date_time, '2026-08-12 14:30:00 (UTC+03:00)');
+	assert.strictEqual(ici.duration, 60);
+	assert.strictEqual(ici.status, 'answered');
+	assert.strictEqual(ici.link_book, 'global');
+	assert.strictEqual(ici.link_pbr, 2);
+	assert.strictEqual(ici.link_adn, 5);
+	// TS 31.102 §4.2.34 pp. 58-60 EF.OCI: X+27, no call status byte;
+	// link 01 FF 03 -> local, no PBR, ADN 3; status not-answered bit only ICI
+	const ociHex = '4142' + '06' + '91' + '2143658709' + 'FFFFFFFFFF' + '03' + '04'
+		+ '62802141030021' + '00003C' + '01FF03';
+	const oci = efFindDecoder('EF.OCI', '6f81').fn(efBytes(ociHex));
+	assert.strictEqual(oci.status, undefined);
+	assert.strictEqual(oci.link_book, 'local');
+	assert.strictEqual(oci.link_pbr, null);
+	assert.strictEqual(oci.link_adn, 3);
+	// all-FF link fields = none
+	const iciNoLink = efFindDecoder('EF.ICI', '6f80').fn(efBytes(
+		'4142' + '06' + '91' + '2143658709' + 'FFFFFFFFFF' + 'FF' + 'FF'
+		+ '62802141030021' + '00003C' + '01' + 'FFFFFF'));
+	assert.strictEqual(iciNoLink.status, 'not answered');
+	assert.strictEqual(iciNoLink.link_book, undefined);
+	// invalid ICI record: all FF except the call status byte (TS 31.102
+	// §4.2.33 note: invalid contents are filled with FF) - no bogus date
+	// hex string / 16777215 s duration / phonebook link
+	const inv = new Uint8Array(30);
+	inv.fill(0xFF);
+	inv[26] = 0x01;   // X = 2, call status at X+24
+	const invIci = efDecIci(inv);
+	assert.strictEqual(invIci.status, 'not answered');
+	assert.strictEqual(invIci.date_time, null);
+	assert.strictEqual(invIci.duration, null);
+	assert.strictEqual(invIci.link_book, undefined);
+	assert.strictEqual(invIci.link_pbr, undefined);
+	assert.strictEqual(invIci.link_adn, undefined);
+	// all-FF record / short record fallbacks
+	assert.deepStrictEqual(efDecIci(efBytes('FFFF')), { empty: true });
+	assert.deepStrictEqual(efDecOci(efBytes('0102')), { raw: '0102' });
+	// TS 31.102 §4.4.1.1 p. 134 EF.SAI in DF.SoLSA ('5F70') shares FID 4F30
+	// with EF.PBR (DF_PHONEBOOK '5F3A'): DF-aware dispatch, bare FID still PBR
+	assert.strictEqual(efFindDecoder('EF.SAI', '4F30', '5F70').fn, efDecSai);
+	assert.strictEqual(efFindDecoder('EF.PBR', '4F30', '5F3A').fn, efDecPbr);
+	assert.strictEqual(efFindDecoder('EF.SAI', '4F30').fn, efDecSai);
+	assert.strictEqual(efFindDecoder(null, '4f30').name, 'EF.PBR');
+	// EF.LOCIGPRS is DF-keyed to DF.GSM (7F20) and still resolves by FID
+	assert.strictEqual(efFindDecoder('EF.LOCIGPRS', '6f53', '7F20').fn, efDecPsLoci);
+	assert.strictEqual(efFindDecoder('EF.LOCIGPRS', '6f53', '7F20').df, '7F20');
+	// EF.SAI: byte 1 bit b1 = LSA only access; bytes 2.. = text (GSM7
+	// unpacked 'LSA' or UCS2)
+	assert.deepStrictEqual(efDecSai(efBytes('014C5341')), { lsa_only_access: true, text: 'LSA' });
+	assert.deepStrictEqual(efDecSai(efBytes('0080004C00530041')), { lsa_only_access: false, text: 'LSA' });
+	assert.deepStrictEqual(efDecSai(efBytes('FFFF')), { empty: true });
+	assert.deepStrictEqual(efDecSai(efBytes('')), { empty: true });
 });
 
 test('EF.ECC (USIM) decodes a X+4 record: code, alpha and service category', () => {

@@ -404,12 +404,15 @@ descriptor's structure bits are RFU - the string the stored profiles and
 snapshots pin).  `fci_hex` is the raw SELECT response and `fci_form` says
 what it is: `ber` for a TS 102 221 FCP/FCI, **`gsm`** for a 2G SIM's
 TS 51 011 §9.2.1 file information, or `null` when the card returned no data
-at all.  The GSM answer is parsed into the same fields - bytes 3-4 are the
-file size, byte 14 the structure (`00` transparent, `01` linear fixed, `03`
-cyclic) and byte 15 the record length, with the record count computed as
-size / record length - so a 2G SIM reports its own real
-`file_size`/`record_len`/`num_of_rec` (the live bench card: EF.ICCID size
-10, EF.ARR 31 records of 76 bytes).  `apdu_times` reports the request's own
+at all.  The GSM answer is parsed by its type-of-file byte (TS 51 011 §9.3:
+`01` MF, `02` DF, `04` EF): an EF response yields `file_size` (bytes 3-4),
+`structure` (byte 14: `00` transparent, `01` linear fixed, `03` cyclic) and
+`record_len` (byte 15, linear fixed/cyclic only), with `num_of_rec` = size /
+record length; an MF/DF response has no such fields (its bytes 3-4 are
+unallocated directory memory), so `file_size`/`record_len`/`num_of_rec` stay
+`null`.  A 2G SIM's EF files
+thus report their real sizes (the live bench card: EF.ICCID size 10,
+EF.ARR 31 records of 76 bytes).  `apdu_times` reports the request's own
 commands (classified `select`/`read_binary`/`read_record`, command-sent to
 response-received) for the snapshot timing statistics.
 

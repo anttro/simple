@@ -112,10 +112,13 @@ _DO_TAGS = (_TAG_FILE_SIZE, _TAG_FILE_DESCRIPTOR, _TAG_FILE_IDENTIFIER,
             _TAG_DF_NAME)
 
 #: TS 102 221 Table 11.5 file-type classification from bits b6-b4 (with the
-#: b6-b4 = 111 row split by b3-b1).
+#: b6-b4 = 111 row split by b3-b1 in :func:`_descriptor_info`): ``010``,
+#: ``011``, ``101`` and ``110`` are blank rows ("no meaning defined") and map
+#: to ``None``; ``100`` is the RFU row.
 _FILE_TYPE_BITS = {
     0x00: 'working_ef',
     0x01: 'internal_ef',
+    0x04: 'rfu',
 }
 
 #: The three security-attribute DOs, in no priority order: the first present
@@ -153,6 +156,17 @@ class Fcp(object):
     #: ``ber`` for a TS 102 221 FCP/FCI, ``gsm`` for the TS 51 011 §9.2.1
     #: SELECT response data of a 2G SIM (the GET RESPONSE payload).
     form: str = 'ber'
+    #: The TS 51 011 §9.3 type-of-file byte (byte 7 of a GSM SELECT
+    #: response): ``MF`` (``01``), ``DF`` (``02``) or ``EF`` (``04``); ``None``
+    #: for a BER FCP or an RFU/unknown coding.
+    type_of_file: str = None
+    #: TS 51 011 §9.2.1 MF/DF response fields: bytes 3-4 total amount of
+    #: unallocated memory of the directory, byte 14 file characteristics
+    #: (two upper-case hex digits) and byte 15 number of direct child DFs.
+    #: An MF/DF response has no file size, structure or record fields.
+    free_directory_memory: int = None
+    file_characteristics: str = None
+    number_of_child_dfs: int = None
     #: The outer template: ``'62'`` for an FCP (including a ``6F`` FCI that
     #: wraps a ``62``), ``'64'`` for an FMD template, ``'6F'`` for a ``6F``
     #: wrapper without a ``62`` child, ``None`` for a bare data-object list
@@ -160,8 +174,10 @@ class Fcp(object):
     template: str = None
     #: TS 102 221 Table 11.5 file-type classification: ``working_ef`` (b6-b4
     #: 000), ``internal_ef`` (001), ``df_adf`` (b6-b4 111 with b3-b1 000),
-    #: ``ber_tlv_ef`` (111 with 001) or ``rfu`` for any other combination and
-    #: for any descriptor byte with b8 set (the whole byte is the RFU row).
+    #: ``ber_tlv_ef`` (111 with 001), ``rfu`` (b6-b4 100, b6-b4 111 with any
+    #: other b3-b1, and any descriptor byte with b8 set - the whole-byte RFU
+    #: row) or ``None`` for the blank rows b6-b4 010/011/101/110 ("no meaning
+    #: defined").
     file_type: str = None
     #: The raw data coding byte of ``82`` (2 upper-case hex digits), kept
     #: uninterpreted: TS 102 221 §11.1.1.4.3 says the terminal "shall not
@@ -262,13 +278,21 @@ def _template_parts(raw):
 def _descriptor_info(file_descriptor):
     """``(shareable, structure, file_type)`` from descriptor byte 0.
 
-    TS 102 221 Table 11.5 (printed p. 91): b8=1 is the RFU row for the whole
-    byte (the remaining bits are ignored, so shareable is unknown and the
-    structure is ``no_info``).  With b8=0: b7 file accessibility (1 =
-    shareable, mask 0x40), b6-b4 file type (000 working EF, 001 internal EF,
-    010-110 RFU, 111 DF/ADF with b3-b1 000 or BER-TLV with b3-b1 001, other
-    b3-b1 RFU), b3-b1 EF structure (000 no info, 001 transparent, 010 linear
-    fixed, 011/100/101/111 RFU, 110 cyclic).
+    TS 102 221 V18.4.0 Table 11.5 (printed p. 91): b8=1 is the RFU row for
+    the whole byte (the remaining bits are ignored, so shareable is unknown
+    and the structure is ``no_info``; ``file_type`` is ``rfu``).  With
+    b8=0: b7 file accessibility (1 = shareable, mask 0x40).
+
+    * b6-b4 file type: ``000`` Working EF, ``001`` Internal EF, ``010`` /
+      ``011`` / ``101`` / ``110`` blank rows ("no meaning defined") ->
+      ``file_type = None``, ``100`` RFU -> ``rfu``, ``111`` with b3-b1
+      ``000`` DF or ADF (``df_adf``), with b3-b1 ``001`` BER-TLV
+      (``ber_tlv_ef``), any other b3-b1 RFU.
+    * b3-b1 EF structure: ``000`` no information given, ``001`` transparent,
+      ``010`` linear fixed, ``011`` blank, ``100`` RFU, ``101`` blank, ``110``
+      cyclic, ``111`` RFU.  The blank and RFU rows report ``no_info`` (the
+      existing convention; callers map it to their "no information given"
+      label).
     """
     if not file_descriptor:
         return None, None, None
@@ -284,7 +308,7 @@ def _descriptor_info(file_descriptor):
                      'ber_tlv_ef' if bits == 0x01 else 'rfu')
     else:
         structure = _STRUCTURE_BY_BITS.get(bits, 'no_info')
-        file_type = _FILE_TYPE_BITS.get(category, 'rfu')
+        file_type = _FILE_TYPE_BITS.get(category)
     return shareable, structure, file_type
 
 
@@ -539,6 +563,14 @@ def ps_reference_enabled(ps_template, reference):
     return None
 
 
+#: TS 51 011 §9.3: the type-of-file byte (byte 7 of the SELECT response
+#: data): ``00`` RFU, ``01`` MF, ``02`` DF, ``04`` EF.
+_GSM_TYPE_OF_FILE = {
+    0x01: 'MF',
+    0x02: 'DF',
+    0x04: 'EF',
+}
+
 #: TS 51 011 §9.3: the EF structure codings (byte 14 of the SELECT response
 #: data).  There is no BER-TLV row in a 2G SIM's list.
 _GSM_STRUCTURE = {
@@ -552,16 +584,25 @@ def parse_gsm_select(data):
     """Parse a TS 51 011 §9.2.1 SELECT response (the 2G SIM file information).
 
     A 2G SIM's SELECT returns no TS 102 221 FCP; its response data is the
-    GSM "file information": bytes 1-2 RFU, **3-4 file size**, 5-6 file
-    identifier, 7 type of file, 8-11 access conditions, 12 file status,
-    13 length of the following data, **14 structure** (TS 51 011 §9.3:
-    ``00`` transparent, ``01`` linear fixed, ``03`` cyclic) and **15 record
-    length** (mandatory for a linear fixed or cyclic EF, optional for a
-    transparent one).  Bytes 1-14 are mandatory; a shorter answer yields
-    all-``None`` fields (no exception).
+    GSM "file information".  Bytes 1-2 RFU, 5-6 file identifier and 7 type
+    of file (TS 51 011 §9.3: ``00`` RFU, ``01`` MF, ``02`` DF, ``04`` EF) are
+    common to the two layouts; byte 13 is the length of the following data.
 
-    The record count is not in the answer: it is the file size divided by
-    the record length.
+    * **EF** response (TS 51 011 §9.2.1, p. 25): bytes 3-4 file size, 8
+      detail 3, 9-11 access conditions, 12 file status, **14 structure**
+      (``00`` transparent, ``01`` linear fixed, ``03`` cyclic) and **15
+      record length** (mandatory for a linear fixed or cyclic EF, optional
+      for a transparent one).  The record count is not in the answer: it is
+      the file size divided by the record length.
+    * **MF/DF** response (TS 51 011 §9.2.1, pp. 23-24): bytes 3-4 total
+      amount of memory of the directory not allocated to any child DF/EF,
+      **14 file characteristics** and **15 number of DFs which are direct
+      children** of the current directory (bytes 1-22 are mandatory).  There
+      is no file size, structure or record length in this layout.
+
+    Bytes 1-14 are mandatory; a shorter answer yields all-``None`` fields
+    (no exception).  An unknown type-of-file coding keeps only the header
+    fields (the file identifier) - no EF or MF/DF fields are derived.
 
     The TS 51 011 layout has no SFI, ``8A`` life cycle or security-attribute
     DO, so the result carries ``template=None``, ``sfi=None`` and
@@ -579,11 +620,19 @@ def parse_gsm_select(data):
     result.sfi_source = 'not_supported'
     if len(raw) < 14:
         return result
-    result.file_size = int.from_bytes(raw[2:4], 'big')
     result.file_identifier = raw[4:6].hex().upper()
-    result.structure = _GSM_STRUCTURE.get(raw[13])
-    if result.structure in ('linear_fixed', 'cyclic') and len(raw) >= 15:
-        result.record_len = raw[14] or None
-    if result.record_len:
-        result.num_of_rec = result.file_size // result.record_len
+    result.type_of_file = _GSM_TYPE_OF_FILE.get(raw[6])
+    if result.type_of_file in ('MF', 'DF'):
+        result.free_directory_memory = int.from_bytes(raw[2:4], 'big')
+        result.file_characteristics = '%02X' % raw[13]
+        if len(raw) >= 15:
+            result.number_of_child_dfs = raw[14]
+        return result
+    if result.type_of_file == 'EF':
+        result.file_size = int.from_bytes(raw[2:4], 'big')
+        result.structure = _GSM_STRUCTURE.get(raw[13])
+        if result.structure in ('linear_fixed', 'cyclic') and len(raw) >= 15:
+            result.record_len = raw[14] or None
+        if result.record_len:
+            result.num_of_rec = result.file_size // result.record_len
     return result

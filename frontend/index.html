@@ -2063,7 +2063,7 @@
 // ===== Version =====
 // Single source of truth for the PWA version: shown in the header and used
 // by the server version check in pysimConnect().
-const SIMPLE_VERSION = '4.6.3';
+const SIMPLE_VERSION = '4.7.0';
 document.getElementById('app-version').textContent = 'v' + SIMPLE_VERSION;
 
 // ===== view history (the browser Back/Forward buttons) =====
@@ -24655,28 +24655,45 @@ function fcpInt(hex) { return hex ? parseInt(hex, 16) : 0; }
 function fcpFileDescriptor(v) {
 	if (!v) return '';
 	const fd = parseInt(v.substr(0, 2), 16);
-	// TS 102 221 11.1.1.4.3 Table 11.5 (p. 91): b8 = 1 is the RFU row for the
+	// TS 102 221 §11.1.1.4.3 Table 11.5 p. 91: b8 = 1 is the RFU row for the
 	// whole descriptor byte (the remaining bits are not defined), so neither
 	// the shareable bit nor the file type/structure is decoded.  With b8 = 0:
-	// b7 shareable, b6-b4 file type, b3-b1 structure.  ISO 7816-4 Table 14
-	// differs (it adds linear-variable / TLV rows); the ETSI/3GPP table wins.
+	// b7 shareable; b6-b4 file type - 000 working EF, 001 internal EF,
+	// 010/011/101/110 blank rows (not defined), 100 RFU, 111 DF/ADF (with
+	// b3-b1 = 000) or BER-TLV EF (b3-b1 = 001); b3-b1 EF structure - 000 no
+	// information given, 001 transparent, 010 linear fixed, 011/101 blank
+	// (not defined), 100/111 RFU, 110 cyclic.  ISO 7816-4 Table 14 differs;
+	// the ETSI/3GPP table wins.
 	if (fd & 0x80) return 'RFU (' + v.substr(0, 2) + ')';
 	const parts = [(fd & 0x40) ? 'shareable' : 'not shareable'];
 	const cat = (fd >> 3) & 0x07;   // b6-b4
 	const st = fd & 0x07;           // b3-b1
 	if (cat === 0x07) {
-		// b6-b4 = 111: DF/ADF (st 000) or BER-TLV EF (st 001); other st are RFU.
+		// DF/ADF (st 000) or BER-TLV EF (st 001); other st are RFU as before.
 		parts.push(st === 0x00 ? 'DF/ADF' : st === 0x01 ? 'BER-TLV EF' : 'RFU (' + v.substr(0, 2) + ')');
 	} else {
-		parts.push(cat === 0 ? 'working EF' : cat === 1 ? 'internal EF' : 'RFU (' + cat + ')');
-		// b3-b1: 000 no info, 001 transparent, 010 linear fixed, 110 cyclic;
-		// 011 / 100 / 101 / 111 are RFU.
-		parts.push({ 0: 'no info', 1: 'transparent', 2: 'linear fixed', 6: 'cyclic' }[st] || 'RFU (' + st + ')');
+		if (cat === 0) parts.push('working EF');
+		else if (cat === 1) parts.push('internal EF');
+		else if (cat === 4) parts.push('RFU (' + cat + ')');
+		else parts.push('not defined (' + cat + ')');
+		if (st === 0) parts.push('no info');
+		else if (st === 1) parts.push('transparent');
+		else if (st === 2) parts.push('linear fixed');
+		else if (st === 6) parts.push('cyclic');
+		else if (st === 4 || st === 7) parts.push('RFU (' + st + ')');
+		else parts.push('not defined (' + st + ')');
 	}
 	if (v.length >= 4) parts.push('data coding ' + v.substr(2, 2));
-	if (v.length >= 10) parts.push('record length ' + fcpInt(v.substr(4, 4)) + ', ' + fcpInt(v.substr(8, 2)) + ' records');
-	else if (v.length === 8) parts.push('record length ' + fcpInt(v.substr(4, 4)));
-	else if (v.length === 6) parts.push('record length ' + fcpInt(v.substr(4, 2)));
+	// TS 102 221 §11.1.1.4.3 pp. 90-91 (Table 11.5, bytes 5-7): the record
+	// length and number of records are "mandatory for linear fixed and cyclic
+	// files, otherwise they are not applicable" - only record-structured files
+	// show them.
+	const recordFile = cat !== 0x07 && (st === 0x02 || st === 0x06);
+	if (recordFile) {
+		if (v.length >= 10) parts.push('record length ' + fcpInt(v.substr(4, 4)) + ', ' + fcpInt(v.substr(8, 2)) + ' records');
+		else if (v.length === 8) parts.push('record length ' + fcpInt(v.substr(4, 4)));
+		else if (v.length === 6) parts.push('record length ' + fcpInt(v.substr(4, 2)));
+	}
 	return parts.join(', ');
 }
 
@@ -26766,6 +26783,22 @@ const EF_FIELD_LABELS = {
 	master: 'Master EF', iap: 'IAP (EF.IAP)', links: 'Links', files: 'Files', note: 'Note',
 	ext1: 'Extension record', cmi: 'Comparison method pointer',
 	code: 'Emergency call code', category: 'Emergency service category',
+	// EF.SMS stored TPDU (TS 23.040)
+	mti: 'Message type', udhi: 'User data header', oa: 'Originating address',
+	da: 'Destination address', ra: 'Recipient address', mr: 'Message reference',
+	pid: 'TP-PID', dcs: 'TP-DCS', encoding: 'Encoding',
+	scts: 'Service centre time stamp', dt: 'Discharge time', vp: 'Validity period',
+	udl: 'UDL', mm: 'No more messages to send', lp: 'Loop prevention',
+	srq: 'Status report qualifier', status_code: 'Status code', pi: 'Parameter indicator',
+	sri: 'Status report indication', srr: 'Status report request', rp: 'Reply path',
+	rd: 'Reject duplicates', ct: 'Command type', mn: 'Message number',
+	cdl: 'Command data length', cd: 'Command data', concat: 'Concatenation',
+	reference: 'Reference', max: 'Parts', seq: 'Part', payload: 'Payload',
+	// EF.ICI / EF.OCI / EF.SAI / EF.SUME USIM
+	ccp2: 'CCP2', ext5: 'Extension 5 record', date_time: 'Date/time',
+	duration: 'Duration (s)', link_book: 'Phone book', link_pbr: 'EF.PBR record',
+	link_adn: 'EF.ADN record', lsa_only_access: 'LSA only access',
+	text_attribute: 'Text attribute',
 };
 
 const EF_GSM7_EXT = { 0x0A: '\n', 0x14: '^', 0x28: '{', 0x29: '}', 0x2F: '\\', 0x3C: '[', 0x3D: '~', 0x3E: ']', 0x40: '|', 0x65: '\u20ac' };
@@ -27017,17 +27050,20 @@ function efDecServiceTable(b, table) {
 	return { services: services };
 }
 
-// TS 51.011 10.3.7 EF.SST (SIM): two bits per service, four per byte - the
-// first bit of the pair (b1/b3/b5/b7) is allocated, the second (b2/b4/b6/b8)
-// activated; service n -> byte (n-1)>>2, pair start 2*((n-1)&3).
+// TS 51.011 §10.3.7 p. 41 EF.SST (SIM): "first bit = 1: service allocated;
+// first bit = 0: service not allocated, second bit has no meaning" - two bits
+// per service, four per byte; the first bit of the pair (b1/b3/b5/b7) is
+// allocated, the second (b2/b4/b6/b8) activated; service n -> byte
+// (n-1)>>2, pair start 2*((n-1)&3).
 function efDecSst(b) {
 	const services = [];
 	for (let i = 0; i < b.length; i++) {
 		for (let pair = 0; pair < 4; pair++) {
 			const n = i * 4 + pair + 1;
 			const allocated = !!(b[i] & (1 << (pair * 2)));
-			const activated = !!(b[i] & (1 << (pair * 2 + 1)));
-			if (allocated || activated) {
+			const rawSecond = !!(b[i] & (1 << (pair * 2 + 1)));
+			const activated = allocated && rawSecond;
+			if (allocated || rawSecond) {
 				services.push({ n: n, name: EF_SST_SERVICES[n] || 'RFU',
 					allocated: allocated, activated: activated });
 			}
@@ -27541,6 +27577,389 @@ function efDecExt1(b) {
 	return Object.keys(out).length ? out : { raw: efHex(b) };
 }
 
+// ---- SMS TPDU decoding (TS 23.040) ----
+// TS 23.040 §9.1.2.3 p. 46: within a semi-octet octet the low nibble (bits
+// 0-3) is the most significant digit; §9.2.3.11 pp. 66-67 TP-SCTS: 7
+// semi-octet BCD octets (yy mm dd hh mm ss + timezone in quarter-hours, sign
+// bit 0x08 of the seventh octet, 'FF' = unknown timezone).  Returns the
+// display string or 'unknown' when a digit/field is invalid.
+function efSmsScts(b) {
+	if (!b || b.length < 7) return 'unknown';
+	const semi = x => {
+		const lo = x & 0x0F, hi = (x >> 4) & 0x0F;
+		if (lo > 9 || hi > 9) return -1;
+		return lo * 10 + hi;
+	};
+	const yy = semi(b[0]), mo = semi(b[1]), dd = semi(b[2]);
+	const hh = semi(b[3]), mi = semi(b[4]), ss = semi(b[5]);
+	if (yy < 0 || mo < 0 || dd < 0 || hh < 0 || mi < 0 || ss < 0) return 'unknown';
+	if (mo < 1 || mo > 12 || dd < 1 || dd > 31 || hh > 23 || mi > 59 || ss > 59) return 'unknown';
+	// TS 23.040 §9.2.3.11 carries only the year's last two digits and defines
+	// no century, so use 2000 + yy (the convention of simple_server/sms.py).
+	const year = 2000 + yy;
+	const two = n => (n < 10 ? '0' : '') + n;
+	let tz = ' (UTC unknown)';
+	if (b[6] !== 0xFF) {
+		const sign = (b[6] & 0x08) ? '-' : '+';
+		const tens = b[6] & 0x07;
+		const units = (b[6] >> 4) & 0x0F;
+		if (units > 9) return 'unknown';
+		const minutes = (tens * 10 + units) * 15;
+		tz = ' (UTC' + sign + two(Math.floor(minutes / 60)) + ':' + two(minutes % 60) + ')';
+	}
+	return year + '-' + two(mo) + '-' + two(dd) + ' ' + two(hh) + ':' + two(mi) + ':' + two(ss) + tz;
+}
+
+// TS 23.038 §4 p. 8: group 00xx general data coding - bits 3-2 select the
+// alphabet (0 GSM 7-bit, 1 8-bit, 2 UCS2, 3 reserved); "Any reserved codings
+// shall be assumed to be the GSM 7 bit default alphabet ... by a receiving
+// entity" - so the reserved alphabet value 3 and the reserved coding groups
+// 0x80..0xBF decode as GSM 7-bit.  0xC..0xE are the MWI groups (GSM 7-bit
+// except 0xE = UCS2); 0xF is the data coding group (bit 2: 1 = 8-bit,
+// 0 = GSM 7-bit) - the same classification smspDcsHint uses.
+function efSmsDcsEncoding(dcs) {
+	const d = dcs & 0xFF;
+	const top = d >> 4;
+	if (top <= 7) return ['GSM 7-bit', '8-bit', 'UCS2', 'GSM 7-bit'][(d >> 2) & 3];
+	if (top <= 11) return 'GSM 7-bit';
+	if (top <= 14) return top === 14 ? 'UCS2' : 'GSM 7-bit';
+	return (d & 0x04) ? '8-bit' : 'GSM 7-bit';
+}
+
+// TS 23.040 §9.2.3.12.1 p. 67 (TP-VP relative format): 0-143 = (v+1)*5 min,
+// 144-167 = 12 h + (v-143)*30 min, 168-196 = (v-166) days, 197-255 =
+// (v-192) weeks.
+function efSmsVpRelative(v) {
+	v = v & 0xFF;
+	if (v <= 143) return ((v + 1) * 5) + ' min';
+	if (v <= 167) return (720 + (v - 143) * 30) + ' min';
+	if (v <= 196) return (v - 166) + ' d';
+	return (v - 192) + ' w';
+}
+
+// TS 23.040 §9.1.2.5 pp. 47-49: [Address-Length (useful semi-octets)]
+// [Type-of-Address] [ceil(len/2) BCD octets]; a length-0 address still
+// carries its Type-of-Address octet.  Returns {value, next, ton} or null.
+function efSmsAddress(data, off) {
+	if (off + 2 > data.length) return null;
+	const len = data[off];
+	const tonNpi = data[off + 1];
+	const octets = Math.ceil(len / 2);
+	if (off + 2 + octets > data.length) return null;
+	const ton = (tonNpi >> 4) & 0x07;
+	const bcd = data.subarray(off + 2, off + 2 + octets);
+	let value = '';
+	if (ton === 5) {
+		// TON 101 = alphanumeric, GSM 7-bit default alphabet (TS 23.040 9.1.2.5 p.49)
+		value = gsm7Decode(bcd, Math.floor((len * 4) / 7));
+	} else {
+		// §9.1.2.3 p. 46: low nibble first is the more significant digit; the
+		// exact slice stops before the following TP field.
+		for (let i = 0; i < octets && value.length < len; i++) {
+			const lo = bcd[i] & 0x0F, hi = (bcd[i] >> 4) & 0x0F;
+			for (const d of [lo, hi]) {
+				if (value.length >= len) break;
+				if (d <= 9) value += d;
+				else if (d === 0x0A) value += '*';
+				else if (d === 0x0B) value += '#';
+				else if (d === 0x0C) value += 'a';
+				else if (d === 0x0D) value += 'b';
+				else if (d === 0x0E) value += 'c';
+				// 0xF is the odd-nibble fill (ignored)
+			}
+		}
+		if (ton === 1 && value) value = '+' + value;
+	}
+	return { value: value, next: off + 2 + octets, ton: ton };
+}
+
+// TS 23.040 §9.2.3.24 pp. 72-74: TP-UD with TP-UDHI set starts with the
+// UDHL octet (length of the IEs that follow, not counting itself) followed
+// by Information Elements (IEI, length, data).  "If the length of the User
+// Data Header is such that there are too few or too many octets in the final
+// Information Element then the whole User Data Header shall be ignored"
+// (p. 74): the IE walk must end exactly at 1 + UDHL, else return null.  The
+// caller treats null as no UDH (text/payload decoded per UDL from offset 0).
+function efSmsUdh(ud) {
+	if (!ud || !ud.length) return null;
+	const udhl = ud[0];
+	if (1 + udhl > ud.length) return null;
+	const ies = [];
+	let i = 1;
+	const end = 1 + udhl;
+	while (i < end) {
+		if (i + 2 > end) return null;
+		const iei = ud[i], len = ud[i + 1];
+		if (i + 2 + len > end) return null;
+		ies.push({ iei: iei, value: ud.subarray(i + 2, i + 2 + len) });
+		i += 2 + len;
+	}
+	if (i !== end) return null;
+	return { ies: ies, octets: end };
+}
+
+// TS 23.040 §9.2.3.24.1: concatenation IE 00 (8-bit reference: ref, total,
+// sequence) or 08 (16-bit reference: ref hi/lo, total, sequence).
+function efSmsConcat(udh) {
+	if (!udh) return null;
+	for (const ie of udh.ies) {
+		if (ie.iei === 0x00 && ie.value.length === 3) {
+			return { reference: ie.value[0], max: ie.value[1], seq: ie.value[2] };
+		}
+		if (ie.iei === 0x08 && ie.value.length === 4) {
+			return { reference: (ie.value[0] << 8) | ie.value[1], max: ie.value[2], seq: ie.value[3] };
+		}
+	}
+	return null;
+}
+
+// Unpack `septets` GSM 7-bit characters starting at bit `startBit` of the
+// TP-UD octets (TS 23.040 Figure 9.2.3.24 (a) p. 73: the header occupies
+// octets, then fill bits align the first character to a septet boundary).
+function efSmsGsm7Offset(ud, startBit, septets) {
+	if (septets <= 0) return '';
+	const out = new Uint8Array(Math.ceil((septets * 7) / 8));
+	for (let k = 0; k < septets * 7; k++) {
+		const idx = startBit + k;
+		const byte = idx >> 3;
+		if (byte >= ud.length) break;
+		if ((ud[byte] >> (idx & 7)) & 1) out[k >> 3] |= 1 << (k & 7);
+	}
+	return gsm7Decode(out, septets);
+}
+
+// Decode TP-UD into out.text / out.payload / out.concat (TS 23.040
+// §9.2.3.16 pp. 69-70: UDL counts septets for GSM 7-bit, octets for 8-bit
+// and UCS2, the UDH included; §9.2.3.24 pp. 72-74 / Figure 9.2.3.24(a) p. 73:
+// 7-bit UDH skip = ceil((udhl+1)*8/7) septets with fill bits aligning the
+// text).  A malformed UDH (efSmsUdh null) is ignored: headerOctets 0, the
+// data is decoded per UDL from offset 0 as if no header were present.  PID
+// 7F ((U)SIM data download, §9.2.3.9) is binary payload.
+function efSmsDecodeUd(out, ud, dcs, udhi, udl, pid) {
+	const udh = udhi ? efSmsUdh(ud) : null;
+	const headerOctets = udh ? udh.octets : 0;
+	if (udh) {
+		const concat = efSmsConcat(udh);
+		if (concat) out.concat = concat;
+	}
+	const enc = efSmsDcsEncoding(dcs);
+	if (enc === '8-bit' || pid === 0x7F) {
+		const end = Math.min(ud.length, udl || 0);
+		out.payload = efHex(ud.subarray(headerOctets, end));
+		return;
+	}
+	if (enc === 'UCS2') {
+		const end = Math.min(ud.length, udl || 0);
+		out.text = efUcs2Be(ud.subarray(headerOctets, end));
+		return;
+	}
+	let septets = udl;
+	let startBit = 0;
+	if (udh) {
+		const headerBits = headerOctets * 8;
+		const headerSeptets = Math.ceil(headerBits / 7);
+		septets = udl - headerSeptets;
+		startBit = headerSeptets * 7;
+	}
+	// never fabricate characters past the available TP-UD bits
+	const avail = Math.max(0, Math.floor((ud.length * 8 - startBit) / 7));
+	septets = Math.max(0, Math.min(septets, avail));
+	out.text = efSmsGsm7Offset(ud, startBit, septets);
+}
+
+// TS 23.040 §9.2.2.1 pp. 50-52 SMS-DELIVER: first octet TP-MTI (bits 0-1),
+// TP-MMS (bit 2), TP-LP (bit 3), TP-SRI (bit 5), TP-UDHI (bit 6), TP-RP
+// (bit 7); then OA, PID, DCS, SCTS (7), UDL, UD.  TP-MMS §9.2.3.2 p. 62:
+// bit 2 = 0 more messages are waiting, 1 no more messages are waiting (the
+// `mm` boolean is the raw bit).
+function efParseSmsDeliver(b, udhi) {
+	const out = { mti: 'SMS-DELIVER', udhi: udhi };
+	out.mm = !!(b[0] & 0x04);
+	out.lp = !!(b[0] & 0x08);
+	out.sri = !!(b[0] & 0x20);
+	out.rp = !!(b[0] & 0x80);
+	let i = 1;
+	const oa = efSmsAddress(b, i);
+	if (!oa) return null;
+	out.oa = oa.value; i = oa.next;
+	if (i + 2 + 7 + 1 > b.length) return null;
+	out.pid = b[i]; out.dcs = b[i + 1]; i += 2;
+	out.encoding = efSmsDcsEncoding(out.dcs);
+	out.scts = efSmsScts(b.subarray(i, i + 7)); i += 7;
+	out.udl = b[i]; i += 1;
+	efSmsDecodeUd(out, b.subarray(i), out.dcs, udhi, out.udl, out.pid);
+	return out;
+}
+
+// TS 23.040 §9.2.2.2 pp. 54-57 SMS-SUBMIT: first octet TP-MTI (bits 0-1),
+// TP-RD (bit 2), TP-VPF (bits 3-4), TP-SRR (bit 5), TP-UDHI (bit 6), TP-RP
+// (bit 7); then MR, DA, PID, DCS, optional VP, UDL, UD.
+// §9.2.3.3 p. 63 TP-VPF: bits 4..3 = 00 none, 10 relative (1 octet),
+// 01 enhanced (7 octets), 11 absolute (7 octets) - (first >> 3) & 3 gives
+// 0 none, 2 relative, 1 enhanced, 3 absolute.
+function efParseSmsSubmit(b, udhi) {
+	const out = { mti: 'SMS-SUBMIT', udhi: udhi };
+	const first = b[0];
+	out.rd = !!(first & 0x04);
+	out.srr = !!(first & 0x20);
+	out.rp = !!(first & 0x80);
+	const vpf = (first >> 3) & 0x03;
+	let i = 1;
+	if (i >= b.length) return null;
+	out.mr = b[i++];
+	const da = efSmsAddress(b, i);
+	if (!da) return null;
+	out.da = da.value; i = da.next;
+	if (i + 2 > b.length) return null;
+	out.pid = b[i]; out.dcs = b[i + 1]; i += 2;
+	out.encoding = efSmsDcsEncoding(out.dcs);
+	if (vpf === 2) {
+		if (i >= b.length) return null;
+		out.vp = efSmsVpRelative(b[i]); i += 1;
+	} else if (vpf === 1) {
+		if (i + 7 > b.length) return null;
+		out.vp = efHex(b.subarray(i, i + 7)); i += 7;
+	} else if (vpf === 3) {
+		if (i + 7 > b.length) return null;
+		out.vp = efSmsScts(b.subarray(i, i + 7)); i += 7;
+	}
+	if (i >= b.length) return null;
+	out.udl = b[i++];
+	efSmsDecodeUd(out, b.subarray(i), out.dcs, udhi, out.udl, out.pid);
+	return out;
+}
+
+// TS 23.040 §9.2.2.3 pp. 59-61 SMS-STATUS-REPORT: first octet TP-MTI (0-1),
+// TP-MMS (2), TP-LP (3), TP-SRQ (5), TP-UDHI (6); then MR, RA, SCTS (7),
+// DT (7), ST, optional TP-PI (§9.2.3.27 p. 109: bit0 PID, bit1 DCS, bit2 UDL,
+// bit7 extension; when UDL is present and DCS absent DCS is 0x00) and data.
+// TP-MMS §9.2.3.2 p. 62 (bit 2 raw).  TP-SRQ §9.2.3.26 pp. 108-109:
+// 0 = status report is the result of an SMS-SUBMIT, 1 = of an SMS-COMMAND.
+function efParseSmsStatusReport(b, udhi) {
+	const out = { mti: 'SMS-STATUS-REPORT', udhi: udhi };
+	const first = b[0];
+	out.mm = !!(first & 0x04);
+	out.lp = !!(first & 0x08);
+	out.srq = (first & 0x20) ? 'SMS-COMMAND' : 'SMS-SUBMIT';
+	let i = 1;
+	if (i >= b.length) return null;
+	out.mr = b[i++];
+	const ra = efSmsAddress(b, i);
+	if (!ra) return null;
+	out.ra = ra.value; i = ra.next;
+	if (i + 7 + 7 + 1 > b.length) return null;
+	out.scts = efSmsScts(b.subarray(i, i + 7)); i += 7;
+	out.dt = efSmsScts(b.subarray(i, i + 7)); i += 7;
+	out.status_code = b[i++];
+	// Record padding is FF (EF.SMS); only a non-FF tail is a TP-PI + optional
+	// fields, so FF padding after TP-ST is never taken as TP-PI/PID/DCS/UDL.
+	const rest = b.subarray(i);
+	if (rest.length && !efAllFf(rest)) {
+		let pi = b[i++];
+		const pis = [pi];
+		while ((pi & 0x80) && i < b.length && !efAllFf(b.subarray(i))) {
+			pi = b[i++]; pis.push(pi);
+		}
+		out.pi = pis.map(x => x.toString(16).toUpperCase().padStart(2, '0')).join('');
+		let pidP = false, dcsP = false, udlP = false;
+		for (const p of pis) {
+			if (p & 0x01) pidP = true;
+			if (p & 0x02) dcsP = true;
+			if (p & 0x04) udlP = true;
+		}
+		const more = () => i < b.length && !efAllFf(b.subarray(i));
+		let dcsVal = null;
+		if (pidP && more()) out.pid = b[i++];
+		if (dcsP && more()) {
+			dcsVal = b[i++];
+			out.dcs = dcsVal;
+			out.encoding = efSmsDcsEncoding(dcsVal);
+		}
+		if (udlP && more()) {
+			if (dcsVal === null) { dcsVal = 0x00; out.dcs = 0x00; }
+			out.encoding = efSmsDcsEncoding(dcsVal);
+			out.udl = b[i++];
+			efSmsDecodeUd(out, b.subarray(i), dcsVal, udhi, out.udl, out.pid);
+		}
+	}
+	return out;
+}
+
+// TS 23.040 §9.2.2.4 pp. 61-62 SMS-COMMAND: first octet TP-MTI (0-1),
+// TP-SRR (5), TP-UDHI (6); then MR, PID, CT, MN, DA, CDL, CD.
+function efParseSmsCommand(b, udhi) {
+	const out = { mti: 'SMS-COMMAND', udhi: udhi };
+	out.srr = !!(b[0] & 0x20);
+	let i = 1;
+	if (i + 4 > b.length) return null;
+	out.mr = b[i++];
+	out.pid = b[i++];
+	out.ct = b[i++];
+	out.mn = b[i++];
+	const da = efSmsAddress(b, i);
+	if (!da) return null;
+	out.da = da.value; i = da.next;
+	if (i >= b.length) return null;
+	out.cdl = b[i++];
+	const cd = b.subarray(i, Math.min(b.length, i + out.cdl));
+	out.cd = efHex(cd);
+	if (udhi && cd.length) {
+		const udh = efSmsUdh(cd);
+		if (udh) {
+			const concat = efSmsConcat(udh);
+			if (concat) out.concat = concat;
+		}
+	}
+	return out;
+}
+
+// Decode a stored SMS TPDU (TS 23.040 §9.2.2.1-4 pp. 50-62).  TP-MTI = 10
+// (value 2) is shared by SMS-STATUS-REPORT (SC->MS) and SMS-COMMAND (MS->SC)
+// per §9.2.3.1 p. 62; `direction` ('MT'/'MO', from the EF.SMS record status)
+// resolves it when known, otherwise the layouts are tried.  Never throws.
+// On a malformed TPDU the fallback `raw` is kept verbatim (including any FF
+// record padding) rather than trimming, since FF is also real user data.
+function efDecSmsTpdu(b, direction) {
+	const data = b || new Uint8Array(0);
+	if (!data.length) return { raw: '' };
+	const first = data[0];
+	const mtiVal = first & 0x03;
+	const udhi = !!(first & 0x40);
+	if (mtiVal === 0) {
+		const d = efParseSmsDeliver(data, udhi);
+		return d || { mti: 'SMS-DELIVER', udhi: udhi, raw: efHex(data) };
+	}
+	if (mtiVal === 1) {
+		const d = efParseSmsSubmit(data, udhi);
+		return d || { mti: 'SMS-SUBMIT', udhi: udhi, raw: efHex(data) };
+	}
+	if (mtiVal === 3) return { mti: 'unknown (3)', udhi: udhi, raw: efHex(data) };
+	const dir = String(direction || '').toUpperCase();
+	if (dir === 'MO') {
+		const d = efParseSmsCommand(data, udhi);
+		return d || { mti: 'SMS-COMMAND', udhi: udhi, raw: efHex(data) };
+	}
+	if (dir === 'MT') {
+		const d = efParseSmsStatusReport(data, udhi);
+		return d || { mti: 'SMS-STATUS-REPORT', udhi: udhi, raw: efHex(data) };
+	}
+	const cmd = efParseSmsCommand(data, udhi);
+	const sr = efParseSmsStatusReport(data, udhi);
+	if (cmd && sr) {
+		// bits 2-3 (TP-MMS/TP-LP) are unused zero in SMS-COMMAND
+		if (first & 0x0C) return sr;
+		const daLen = data[5]; // TP-DA length octet of SMS-COMMAND
+		const cmdLen = 1 + 4 + 2 + Math.ceil(daLen / 2) + 1 + cmd.cdl;
+		return cmdLen === data.length ? cmd : sr;
+	}
+	if (cmd) return cmd;
+	if (sr) return sr;
+	return { mti: 'unknown (2)', udhi: udhi, raw: efHex(data) };
+}
+
+// TS 51.011 V4.15.0 §10.5.3 p. 93 EF_SMS: record 176 B, byte 1 status,
+// bytes 2-176 the remainder = TS-Service-Centre-Address then the
+// short-message TPDU per TS 23.040.
 function efDecSms(b) {
 	if (efAllFf(b)) return { empty: true };
 	const s = b[0];
@@ -27559,21 +27978,93 @@ function efDecSms(b) {
 	const rem = b.subarray(1);
 	if (rem.length) {
 		const scLen = rem[0];
-		const tpdu = efRstripFf(rem.subarray(1 + scLen));
-		if (tpdu.length) out.tpdu = efHex(tpdu);
+		// Do not strip trailing FF: it can be real user data (packed GSM7
+		// final octet, UCS2 00FF, 8-bit payload) and record padding is also
+		// FF; every parser bounds its fields by UDL / TP-CDL / TP-PI tail.
+		const tpdu = rem.subarray(1 + scLen);
+		if (tpdu.length) out.tpdu = efDecSmsTpdu(tpdu, direction);
 	}
 	return out;
 }
 
-// TS 51.011 §10.3.34 EF_SUME: Simple TLVs for the SET UP MENU title.
+// TS 51.011 §10.3.34 EF_SUME (SIM Simple TLVs) and TS 102 222 V17.1.0
+// §7.1 p. 27 / TS 101 220 V18.3.0 Table 7.23 p. 21 (USIM COMPREHENSION
+// TLVs: Title Alpha Identifier M, Title Icon Identifier O, Title Text
+// Attribute O tag '50' or 'D0'); CR-set tag forms accepted.
 function efDecSume(b) {
 	if (efAllFf(b)) return { empty: true };
 	const out = {};
 	for (const t of efTlv(b)) {
-		if (t.tag === 0x05) { const s = efAnnexA(t.value); if (s) out.title = s; }
-		else if (t.tag === 0x1E) out.icon = efHex(t.value);
+		if (t.tag === 0x05 || t.tag === 0x85) { const s = efAnnexA(t.value); if (s) out.title = s; }
+		else if (t.tag === 0x1E || t.tag === 0x9E) out.icon = efHex(t.value);
+		else if (t.tag === 0x50 || t.tag === 0xD0) out.text_attribute = efHex(t.value);
 	}
 	return Object.keys(out).length ? out : { raw: efHex(b) };
+}
+
+// ---- EF.ICI / EF.OCI call records (TS 31.102 §4.2.33 pp. 54-60, §4.2.34
+// pp. 58-60): cyclic records X+N; ICI is X+28 bytes, OCI the same layout
+// without the call-status byte (X+27).  alpha (1..X), length of BCD number
+// (X+1), TON/NPI (X+2), incoming call number 10 B (X+3..X+12), CCP2 record
+// id (X+13), Extension5 record id (X+14), date/time 7 B extended mixed BCD
+// (X+15..X+21: yy mm dd hh mm ss + timezone quarter-hours, sign 0x08,
+// 'FF' TZ unknown), duration 3-byte binary seconds big-endian (X+22..X+24),
+// call status (ICI only X+25: b1 0 answered / 1 not answered), link
+// (ICI X+26..X+28 / OCI X+25..X+27: byte1 bit b1 0 global DF.TELECOM /
+// 1 local USIM-specific, byte2 EF.PBR record number, byte3 EF.ADN record
+// number; all FF = none).
+function efDecIciOci(b, withStatus) {
+	if (efAllFf(b)) return { empty: true };
+	const tail = withStatus ? 28 : 27;
+	if (b.length < tail) return { raw: efHex(b) };
+	const x = b.length - tail;
+	const out = {
+		name: efAnnexA(efRstripFf(b.subarray(0, x))),
+		number: efBcdAddress(b.subarray(x + 1, x + 12)),
+	};
+	if (b[x + 12] !== 0xFF) out.ccp2 = b[x + 12];
+	if (b[x + 13] !== 0xFF) out.ext5 = b[x + 13];
+	// TS 31.102 §4.2.33 note: invalid contents (except call status / FF)
+	// are filled with FF - all-FF date/time and duration are "not valid".
+	const dtRaw = b.subarray(x + 14, x + 21);
+	if (efAllFf(dtRaw)) {
+		out.date_time = null;
+	} else {
+		const dt = efSmsScts(dtRaw);
+		out.date_time = dt === 'unknown' ? efHex(dtRaw) : dt;
+	}
+	const durRaw = b.subarray(x + 21, x + 24);
+	out.duration = efAllFf(durRaw) ? null
+		: ((durRaw[0] << 16) | (durRaw[1] << 8) | durRaw[2]);
+	let linkAt;
+	if (withStatus) {
+		out.status = (b[x + 24] & 0x01) ? 'not answered' : 'answered';
+		linkAt = x + 25;
+	} else {
+		linkAt = x + 24;
+	}
+	const l1 = b[linkAt], l2 = b[linkAt + 1], l3 = b[linkAt + 2];
+	if (!(l1 === 0xFF && l2 === 0xFF && l3 === 0xFF)) {
+		out.link_book = (l1 & 0x01) ? 'local' : 'global';
+		out.link_pbr = l2 === 0xFF ? null : l2;
+		out.link_adn = l3 === 0xFF ? null : l3;
+	}
+	return out;
+}
+
+function efDecIci(b) { return efDecIciOci(b, true); }
+function efDecOci(b) { return efDecIciOci(b, false); }
+
+// TS 31.102 §4.4.1.1 p. 134 EF.SAI (DF.SoLSA '5F70', FID '4F30'): transparent
+// X+1 bytes; byte 1 b1 (0x01) = LSA only access indicator (0 not activated /
+// 1 activated); bytes 2..X+1 = indication text, SMS default 7-bit unpacked or
+// the TS 31.101 UCS2 options - efAnnexA decodes both.
+function efDecSai(b) {
+	if (efAllFf(b)) return { empty: true };
+	const out = { lsa_only_access: !!(b[0] & 0x01) };
+	const text = efAnnexA(b.subarray(1));
+	if (text) out.text = text;
+	return out;
 }
 
 // TS 31.102 §4.4.2.1 EF_PBR (4F30): the phonebook reference record - a
@@ -27674,7 +28165,7 @@ const EF_DECODERS = [
 	{ name: 'EF.EPSLOCI', fid: '6fe3', fn: efDecEpsLoci },
 	{ name: 'EF.EPSNSC', fid: '6fe4', fn: efDecEpsNsc },
 	{ name: 'EF.FPLMN', fid: '6f7b', fn: efDecFplmn },
-	{ name: 'EF.LOCIGPRS', fid: '6f53', fn: efDecPsLoci },
+	{ name: 'EF.LOCIGPRS', df: '7F20', fid: '6f53', fn: efDecPsLoci },
 	{ name: 'EF.Kc', fid: '6f20', fn: efDecKc },
 	{ name: 'EF.KcGPRS', fid: '6f52', fn: efDecKc },
 	{ name: 'EF.ACC', fid: '6f78', fn: efDecAcc },
@@ -27708,13 +28199,24 @@ const EF_DECODERS = [
 	{ name: 'EF.MSISDN', fid: '6f40', fn: efDecAdn },
 	{ name: 'EF.LND', fid: '6f44', fn: efDecAdn },
 	{ name: 'EF.BDN', fid: '6f4d', fn: b => efDecAdn(b, 15) },
+	// TS 31.102 V18.10.0 §4.2.60 p. 75 EF.MBDN: linear fixed X+14, same
+	// ADN-format item as EF.ADN §4.4.2.3 (the ccp/ext1 keys are the ADN
+	// decoder's generic pointer keys for the CCP2/EXT6 record ids).
+	{ name: 'EF.MBDN', fid: '6fc7', fn: efDecAdn },
+	// TS 31.102 §4.2.33 pp. 54-60 / §4.2.34 pp. 58-60 call records.
+	{ name: 'EF.ICI', fid: '6f80', fn: efDecIci },
+	{ name: 'EF.OCI', fid: '6f81', fn: efDecOci },
 	{ name: 'EF.EXT1', fid: '6f4a', fn: efDecExt1 },
 	{ name: 'EF.EXT2', fid: '6f4b', fn: efDecExt1 },
 	{ name: 'EF.EXT3', fid: '6f4c', fn: efDecExt1 },
 	{ name: 'EF.EXT4', fid: '6f4e', fn: efDecExt1 },
 	{ name: 'EF.EXT5', fid: '6f55', fn: efDecExt1 },
 	{ name: 'EF.SUME', fid: '6f54', fn: efDecSume },
-	{ name: 'EF.PBR', fid: '4f30', fn: efDecPbr },
+	// EF.PBR (DF_PHONEBOOK '5F3A') and EF.SAI (DF.SoLSA '5F70') share FID
+	// 4F30; the DF-keyed entries disambiguate, and EF.PBR comes first so the
+	// historical bare-FID lookup still resolves to PBR.
+	{ name: 'EF.PBR', df: '5F3A', fid: '4f30', fn: efDecPbr },
+	{ name: 'EF.SAI', df: '5F70', fid: '4f30', fn: efDecSai },
 ];
 
 // Resolution is DF-aware: a file's spec identity is (parent DF, FID) - the

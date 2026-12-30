@@ -713,11 +713,17 @@ test('EF.SST: deleted clears the pair, off sets 10 and on sets 11', () => {
 	// a pair above the table is written like any other (a longer file)
 	const long = '00'.repeat(16);
 	assert.strictEqual(efEncSst({ services: [on(62)] }, long), '00'.repeat(15) + '0C');
-	// the decoder's illegal '08' pair (activated, not allocated) is refused
+	// TS 51.011 §10.3.7 p. 41: when the first bit is 0 the service is not
+	// allocated and "second bit has no meaning" - the '08' pair decodes as
+	// unallocated/unactivated (the raw second bit is still listed) and
+	// re-encodes as the deleted pair '00'
 	assert.deepStrictEqual(efDecSst(efBytes('08')), { services: [
-		{ n: 2, name: 'Abbreviated Dialling Numbers (ADN)', allocated: false, activated: true },
+		{ n: 2, name: 'Abbreviated Dialling Numbers (ADN)', allocated: false, activated: false },
 	] });
-	assert.throws(() => efEncSst(efDecSst(efBytes('08')), '08'), /must be deleted, off or on/);
+	assert.strictEqual(efEncSst(efDecSst(efBytes('08')), '08'), '00');
+	// an explicit activated-but-not-allocated entry is still refused
+	assert.throws(() => efEncSst({ services: [{ n: 2, allocated: false, activated: true }] }, '08'),
+		/must be deleted, off or on/);
 });
 
 test('EF.SST: unknown services, an invalid state and a too-short file are refused', () => {

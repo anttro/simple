@@ -286,15 +286,18 @@ class FcpVectorTests(unittest.TestCase):
     Table 12 (printed p. 20, the FCP DO list).
     """
 
-    def vectors(self):
+    def fixture(self):
         path = (pathlib.Path(__file__).resolve().parents[1]
                 / 'frontend' / 'tests' / 'fcp_vectors.json')
         with open(path, encoding='utf-8') as handle:
             return json.load(handle)
 
+    def vectors(self):
+        return self.fixture()['fcp']
+
     def test_the_shared_fcp_vectors(self):
         vectors = self.vectors()
-        self.assertGreaterEqual(len(vectors), 35)
+        self.assertGreaterEqual(len(vectors), 40)
         for vector in vectors:
             with self.subTest(vector['name']):
                 info = fcp.parse_fcp(vector['hex'])
@@ -313,6 +316,41 @@ class FcpVectorTests(unittest.TestCase):
                                   'source': info.sfi_source},
                                  vector['sfi'])
 
+    def test_the_shared_descriptor_vectors(self):
+        # TS 102 221 V18.4.0 §11.1.1.4.3 + Table 11.5 (printed p. 91); the
+        # vectors come from simtrace-analyser's TestFcpDescriptor.
+        for vector in self.fixture()['descriptor']:
+            with self.subTest(vector['name']):
+                info = fcp.parse_fcp(fcp_template(
+                    ber(0x82, bytes.fromhex(vector['hex']))))
+                self.assertEqual(info.file_type, vector['file_type'])
+                self.assertEqual(info.structure, vector['structure'])
+                self.assertIs(info.shareable, vector['shareable'])
+                self.assertEqual(info.data_coding, vector['data_coding'])
+                self.assertEqual(info.record_len, vector['record_len'])
+                self.assertEqual(info.num_of_rec, vector['num_records'])
+                self.assertEqual(info.error, '')
+
+    def test_the_shared_gsm_select_vectors(self):
+        # TS 51 011 V4.15.0 §9.2.1 (pp. 23-26) + §9.3 (type of file, EF
+        # structure); the vectors come from simtrace-analyser's TestGsmSelect.
+        for vector in self.fixture()['gsm_select']:
+            with self.subTest(vector['name']):
+                info = fcp.parse_gsm_select(vector['hex'])
+                self.assertEqual(info.form, vector['form'])
+                self.assertEqual(info.type_of_file, vector['type_of_file'])
+                self.assertEqual(info.file_identifier, vector['file_id'])
+                self.assertEqual(info.file_size, vector['file_size'])
+                self.assertEqual(info.structure, vector['structure'])
+                self.assertEqual(info.record_len, vector['record_len'])
+                self.assertEqual(info.num_of_rec, vector['num_records'])
+                self.assertEqual(info.free_directory_memory,
+                                 vector['free_directory_memory'])
+                self.assertEqual(info.file_characteristics,
+                                 vector['file_characteristics'])
+                self.assertEqual(info.number_of_child_dfs,
+                                 vector['number_of_child_dfs'])
+
     def test_file_descriptor_classification_table_11_5(self):
         # (descriptor byte(s), file_type, structure, shareable, data_coding)
         cases = [
@@ -322,7 +360,13 @@ class FcpVectorTests(unittest.TestCase):
             ('7821', 'df_adf', 'no_info', True, '21'),
             ('3921', 'ber_tlv_ef', 'ber_tlv', False, '21'),
             ('3A21', 'rfu', 'no_info', False, '21'),
-            ('1121', 'rfu', 'transparent', False, '21'),
+            # Table 11.5 blank rows: b6-b4 010/011/101/110 -> no file type;
+            # b3-b1 011/100/101/111 -> structure no_info (the convention).
+            ('1121', None, 'transparent', False, '21'),
+            ('1821', None, 'no_info', False, '21'),
+            ('0321', 'working_ef', 'no_info', False, '21'),
+            ('0521', 'working_ef', 'no_info', False, '21'),
+            ('2021', 'rfu', 'no_info', False, '21'),
             # b8 set: the whole descriptor byte is the RFU row
             ('C121', 'rfu', 'no_info', None, '21'),
             ('8021', 'rfu', 'no_info', None, '21'),
@@ -507,13 +551,33 @@ class FcpVectorTests(unittest.TestCase):
                 self.assertIsNone(info.security_attr)
                 self.assertEqual(info.objects, {})
                 self.assertEqual(info.error, '')
+                self.assertIsNone(info.free_directory_memory)
+                self.assertIsNone(info.file_characteristics)
+                self.assertIsNone(info.number_of_child_dfs)
         # a BER answer still delegates to parse_fcp
         info = fcp.parse_gsm_select(TRANSPARENT_FCP)
         self.assertEqual(info.form, 'ber')
         self.assertEqual(info.template, '62')
         self.assertEqual(info.file_size, 16)
+        self.assertIsNone(info.type_of_file)
         # TS 102 221 FCP: descriptor 41 21 is an EF, FID 2FE2 -> 0x02 derived
         self.assertEqual((info.sfi, info.sfi_source), ('02', 'derived'))
+
+    def test_an_unknown_type_of_file_keeps_only_the_header_fields(self):
+        # TS 51 011 §9.3: 00 RFU, 01 MF, 02 DF, 04 EF; 03 is undefined.
+        raw = bytearray.fromhex(GsmSelectTests.ARR)
+        raw[6] = 0x03
+        info = fcp.parse_gsm_select(bytes(raw))
+        self.assertEqual(info.form, 'gsm')
+        self.assertEqual(info.file_identifier, '2F06')
+        self.assertIsNone(info.type_of_file)
+        self.assertIsNone(info.file_size)
+        self.assertIsNone(info.structure)
+        self.assertIsNone(info.record_len)
+        self.assertIsNone(info.num_of_rec)
+        self.assertIsNone(info.free_directory_memory)
+        self.assertIsNone(info.file_characteristics)
+        self.assertIsNone(info.number_of_child_dfs)
 
 
 class GsmSelectTests(unittest.TestCase):
@@ -533,6 +597,7 @@ class GsmSelectTests(unittest.TestCase):
         self.assertEqual(info.form, 'gsm')
         self.assertEqual(info.file_size, 10)
         self.assertEqual(info.file_identifier, '2FE2')
+        self.assertEqual(info.type_of_file, 'EF')
         self.assertEqual(info.structure, 'transparent')
         self.assertIsNone(info.record_len)
         self.assertIsNone(info.num_of_rec)
@@ -541,6 +606,7 @@ class GsmSelectTests(unittest.TestCase):
     def test_a_linear_fixed_file_reports_its_record_layout(self):
         info = fcp.parse_gsm_select(self.ARR)
         self.assertEqual(info.file_size, 2356)
+        self.assertEqual(info.type_of_file, 'EF')
         self.assertEqual(info.record_len, 76)
         self.assertEqual(info.num_of_rec, 31)
         self.assertEqual(info.structure, 'linear_fixed')
@@ -554,6 +620,7 @@ class GsmSelectTests(unittest.TestCase):
     def test_a_short_response_yields_no_fields(self):
         info = fcp.parse_gsm_select('0000')
         self.assertEqual(info.form, 'gsm')
+        self.assertIsNone(info.type_of_file)
         self.assertIsNone(info.file_size)
         self.assertIsNone(info.structure)
 

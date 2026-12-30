@@ -780,16 +780,41 @@ test('fcpDecode decodes A5 proprietary sub-TLVs', () => {
 	assert.strictEqual(by['A5/85'].decoded, '0 bytes');
 });
 
+test('fcpFileDescriptor shows record length/count only for record-structured files', () => {
+	// TS 102 221 §11.1.1.4.3 pp. 90-91: bytes 5-6 (record length) and 7
+	// (number of records) are mandatory for linear fixed and cyclic files,
+	// otherwise not applicable.  Descriptor 01 = transparent -> no record
+	// parameters even when the DO carries them.
+	assert.strictEqual(fcpDo('82', '012100300A').decoded,
+		'not shareable, working EF, transparent, data coding 21');
+	// 46 = shareable, working EF, cyclic -> record length 0003, 10 records
+	assert.strictEqual(fcpDo('82', '462100030A').decoded,
+		'shareable, working EF, cyclic, data coding 21, record length 3, 10 records');
+	// linear fixed (42) still shows the record parameters
+	assert.strictEqual(fcpDo('82', '4221000F05').decoded,
+		'shareable, working EF, linear fixed, data coding 21, record length 15, 5 records');
+	// a DF/ADF descriptor never shows record parameters
+	assert.strictEqual(fcpDo('82', '7821000F05').decoded,
+		'shareable, DF/ADF, data coding 21');
+});
+
 test('fcpFileDescriptor follows TS 102 221 Table 11.5 (shareable b7, structure, RFU)', () => {
 	// b7 (0x40) is the shareable flag (b8 is RFU); structure b3-b1 per Table 11.5
 	assert.strictEqual(fcpDo('82', '01').decoded, 'not shareable, working EF, transparent');
 	assert.strictEqual(fcpDo('82', '41').decoded, 'shareable, working EF, transparent');
 	assert.strictEqual(fcpDo('82', '02').decoded, 'not shareable, working EF, linear fixed');
 	assert.strictEqual(fcpDo('82', '06').decoded, 'not shareable, working EF, cyclic');
+	// Table 11.5 blank rows: b6-b4 = 010/011/101/110 have no meaning (not
+	// defined), only 100 is RFU; b3-b1 = 011/101 blank (not defined), 100/111 RFU
+	assert.strictEqual(fcpDo('82', '11').decoded, 'not shareable, not defined (2), transparent');
+	assert.strictEqual(fcpDo('82', '21').decoded, 'not shareable, RFU (4), transparent');
+	assert.strictEqual(fcpDo('82', '29').decoded, 'not shareable, not defined (5), transparent');
+	assert.strictEqual(fcpDo('82', '03').decoded, 'not shareable, working EF, not defined (3)');
+	assert.strictEqual(fcpDo('82', '05').decoded, 'not shareable, working EF, not defined (5)');
 	// b3-b1 = 100 / 111 are RFU (ISO Table 14 called them linear variable / cyclic TLV)
 	assert.strictEqual(fcpDo('82', '04').decoded, 'not shareable, working EF, RFU (4)');
 	assert.strictEqual(fcpDo('82', '07').decoded, 'not shareable, working EF, RFU (7)');
-	// b6-b4 = 111: DF/ADF (000) and BER-TLV (001) only; 010 is RFU (no SIMPLE-TLV)
+	// b6-b4 = 111: DF/ADF (000) and BER-TLV (001) only; other b3-b1 stay RFU
 	assert.strictEqual(fcpDo('82', '38').decoded, 'not shareable, DF/ADF');
 	assert.strictEqual(fcpDo('82', '39').decoded, 'not shareable, BER-TLV EF');
 	assert.strictEqual(fcpDo('82', '3A').decoded, 'not shareable, RFU (3A)');

@@ -11,8 +11,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-const vectors = JSON.parse(fs.readFileSync(
+const fixture = JSON.parse(fs.readFileSync(
 	path.join(__dirname, 'fcp_vectors.json'), 'utf8'));
+const vectors = fixture.fcp;
 
 function extractFunc(src, name) {
 	const re = new RegExp('function\\s+' + name + '\\s*\\([^)]*\\)\\s*\\{');
@@ -65,6 +66,8 @@ function recordLayout(top) {
 
 test('the shared FCP vector fixture is substantial', () => {
 	assert.ok(vectors.length >= 40, 'the FCP fixture is too small');
+	assert.ok(fixture.descriptor.length > 0, 'the descriptor fixture is empty');
+	assert.ok(fixture.gsm_select.length > 0, 'the GSM SELECT fixture is empty');
 });
 
 test('fcpParseTlvs parses high-tag-number tags and keeps the caller case', () => {
@@ -102,5 +105,20 @@ test('fcpDecode and fcpSfiEffective match the shared FCP vectors', () => {
 		if ('js_life_cycle' in v)
 			assert.strictEqual(fcpDo('8A', top['8A'] || '').decoded, v.js_life_cycle,
 				v.name + ': life cycle text');
+	}
+});
+
+test('fcpFileDescriptor matches the shared descriptor vectors', () => {
+	for (const v of fixture.descriptor) {
+		if ('js_fd' in v)
+			assert.strictEqual(fcpDo('82', v.hex).decoded, v.js_fd,
+				v.name + ': file descriptor text');
+	}
+});
+
+test('a 2G GSM SELECT answer has no SFI', () => {
+	for (const v of fixture.gsm_select) {
+		assert.deepStrictEqual(fcpSfiEffective(v.hex, 'MF', 'gsm'),
+			{ value: null, source: 'not-supported' }, v.name + ': GSM SFI');
 	}
 });

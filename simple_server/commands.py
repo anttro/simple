@@ -163,17 +163,18 @@ class FileOps(object):
         return fcp_module.parse_fcp(data)
 
     def select_file(self, fid, fcp=None):
-        """SELECT by FID; returns the FCP (``fields None`` when not an FCP).
+        """SELECT by FID; returns the FCP (or the GSM file information).
 
         The default form is ``00A4 0004 02 <fid> 00`` (P2 = 04, "Return FCP
         template", TS 102 221 Table 11.2), or the TS 51 011 §9.2.1 form
         ``A0A4 0000 02 <fid> 00`` when the instance was built with
         ``sel_fcp=False`` («P1, P2 = '00', P3 = '02'» plus the response-data
         field pySim's SIM path sends; the card signals its response data with
-        the GSM ``9F XX`` status byte).  ``fcp`` overrides that per call.  The
-        GSM response is not a BER FCP, so the returned
-        :class:`~simple_server.fcp.Fcp` keeps ``fields None`` there - only the
-        selection success matters.
+        the GSM ``9F XX`` status byte).  ``fcp`` overrides that per call.  A
+        2G SIM's response is not a BER FCP; :func:`~simple_server.fcp.parse_gsm_select`
+        parses its TS 51 011 §9.2.1 fixed layout (EF file size/structure/record
+        length, or MF/DF directory memory/file characteristics/child DFs).  A
+        card that answers a BER FCP goes through :func:`~simple_server.fcp.parse_fcp`.
         """
         fid = _hex_value(fid, 'FID', 2)
         use_fcp = self.sel_fcp if fcp is None else bool(fcp)

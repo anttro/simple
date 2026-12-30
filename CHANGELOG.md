@@ -9,6 +9,59 @@ every change carries a descriptive commit message.
 
 ## [Unreleased]
 
+## [4.7.0] — 2026-12-30
+
+### Added
+
+- **The EF.SMS decoded view decodes the stored TPDU.**  `efDecSms` used to
+  show the TPDU as a hex string; `tpdu` is now a decoded object from
+  `efDecSmsTpdu` covering SMS-DELIVER, SMS-SUBMIT, SMS-STATUS-REPORT and
+  SMS-COMMAND (TS 23.040 V19.0.0 §9.2.2.1-4 pp. 50-62; record layout
+  TS 51.011 V4.15.0 §10.5.3 p. 93): addresses, TP-PID/TP-DCS and encoding,
+  TP-SCTS, TP-VP (relative ladder §9.2.3.12.1 p. 67, absolute and enhanced;
+  TP-VPF §9.2.3.3 p. 63 - 1 = enhanced, 2 = relative, 3 = absolute), UDL,
+  decoded text / payload and the UDH concatenation IE (§9.2.3.24.1), with
+  the 7-bit UDH fill-bit handling (§9.2.3.24 p. 73).  MTI `10` is shared by
+  STATUS-REPORT (SC->MS) and COMMAND (MS->SC) per §9.2.3.1 p. 62; the
+  record's direction resolves it.  Malformed/short TPDUs fall back to
+  `mti`/`udhi`/`raw` without throwing.
+- **EF.MBDN, EF.ICI and EF.OCI decoders.**  `EF.MBDN` (6FC7, TS 31.102
+  V18.10.0 §4.2.60 p. 75) is the X+14 ADN-format record (extension →
+  EF.EXT6, capability → EF.CCP2); `EF.ICI` (6F80) / `EF.OCI` (6F81) are the
+  cyclic X+28 / X+27 call records of TS 31.102 §4.2.33 pp. 54-60 and
+  §4.2.34 pp. 58-60 (alpha, number, CCP2/EXT5 ids, call date/time,
+  duration, call status on ICI only, phonebook link).  `EF.SAI` (4F30 under
+  DF.SoLSA 5F70, §4.4.1.1 p. 134) decodes the LSA only access indicator and
+  text.  The registry is now DF-aware for the 4F30 collision (EF.PBR is
+  keyed to DF_PHONEBOOK 5F3A, EF.SAI to 5F70) and for EF.LOCIGPRS (DF.GSM
+  7F20), so selecting EF.SAI no longer decodes with the EF.PBR decoder.
+- **The shared FCP fixture covers descriptors and 2G SELECT answers.**
+  `frontend/tests/fcp_vectors.json` is now an object with `fcp` (the 43
+  existing vectors), `descriptor` (29 Table 11.5 cases) and `gsm_select`
+  (8 TS 51 011 §9.2.1 answers) arrays, asserted by both
+  `frontend/tests/fcp_vectors.test.js` and `tests/test_simple_files.py`.
+  `simple_server/fcp.py::parse_gsm_select` reads the Type-of-file byte
+  (§9.3: `01` MF, `02` DF, `04` EF) and parses the MF/DF response layout
+  (§9.2.1 pp. 23-24: free directory memory, file characteristics, number of
+  child DFs) instead of reporting them as EF fields; an unknown type keeps
+  only the header fields.
+
+### Fixed
+
+- **EF.SST activation requires allocation.**  TS 51.011 §10.3.7 p. 41: when
+  the first bit is 0 (service not allocated) the second bit "has no
+  meaning".  `efDecSst` no longer reports `activated: true` for an
+  unallocated pair (byte `08`); the raw second bit still lists the service,
+  and re-encoding writes the deleted pair.
+- **EF.SUME reads the USIM COMPREHENSION-TLV fields.**  `efDecSume` accepts
+  the CR-set tag forms `85`/`9E` and the Title Text Attribute (`50`/`D0`,
+  raw hex as `text_attribute`) besides the SIM Simple-TLV fields (TS 102
+  222 V17.1.0 §7.1 p. 27; TS 101 220 V18.3.0 Table 7.23 p. 21).
+- **`fcpFileDescriptor` shows record length/count only for record files.**
+  TS 102 221 §11.1.1.4.3 pp. 90-91: the record length and number of records
+  are not applicable outside linear-fixed/cyclic files; a transparent
+  descriptor with trailing bytes no longer shows them.
+
 ## [4.6.3] — 2026-12-30
 
 ### Fixed
